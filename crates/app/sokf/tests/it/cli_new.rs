@@ -4,27 +4,38 @@
 
 use common::{Fixture, git, run};
 
-use crate::common;
+use crate::{cli_new_title::titled, common};
 
+/// `EXAMPLE` is an example of an open bug, the states of a new issue of the
+/// fixture `new`.
+const EXAMPLE: &str = "---\ntype: Issue\nid: issue-009-lost-entry\ntitle: Lost entry\nstate: open\nkind: bug\n---\n\n# Lost entry\n\nThe index writer drops the entry of a moved file.\n\n## Reproduction\n\n1. Move a document with `--fix`.\n";
+
+// The skeleton goes to stdout, and one line on stderr names the example of
+// the new document's states. `--id-only` prints the id alone, `--json` one
+// object with the example's path, and `--write` the `created` and `updated`
+// lines, with the line about the example on stderr. A new schema names no
+// example, and sokf's text on writing a schema takes the place of the line.
 // sokf-tests: CLI-6_AC-10
 // sokf-tests: CLI-6_AC-11
 // sokf-tests: CLI-6_AC-12
 // sokf-tests: CLI-6_AC-13
-// sokf-tests: CLI-6_AC-127
-// sokf-tests: CLI-6_AC-129
-// sokf-tests: CLI-6_AC-130
+// sokf-tests: CLI-6_AC-134
+// sokf-tests: CLI-6_AC-135
+// sokf-tests: CLI-6_AC-138
 #[test]
 fn the_document_the_created_line_the_id_and_the_json() {
     let f = Fixture::new("new");
+    f.write("knowledge/schemas/issue.open-bug.example.md", EXAMPLE);
     let (stdout, stderr, code) = f.run(&["new", "Issue", "--slug", "x"]);
     assert_eq!(code, 0, "{stderr}");
-    // The skeleton goes to stdout and the guide of the new document, with
-    // each part's guidance and example, to stderr.
     assert_eq!(
         stdout,
         "---\ntype: Issue\nid: issue-002-x\ntitle: X\nstate: open\nkind: bug\n---\n\n# X\n\n## Reproduction\n"
     );
-    insta::assert_snapshot!("new_issue_guide", stderr);
+    assert_eq!(
+        stderr,
+        "Write the document like the example in /knowledge/schemas/issue.open-bug.example.md\n"
+    );
     let (stdout, stderr, code) = f.run(&["new", "Issue", "--slug", "x", "--id-only"]);
     assert_eq!(code, 0);
     assert_eq!(stdout, "issue-002-x\n");
@@ -37,11 +48,14 @@ fn the_document_the_created_line_the_id_and_the_json() {
     assert_eq!(value["path"], "/knowledge/issues/open/bug/issue-002-x.md");
     assert!(value["document"].as_str().unwrap().starts_with("---\n"));
     assert!(value.get("created").is_none());
-    // The object holds the guide, as `sokf guide --json` gives it.
-    assert_eq!(value["guide"]["type"], "Issue");
     assert_eq!(
-        value["guide"]["sections"][1]["example"],
-        "## Reproduction\n\n1. Move a document with `--fix`."
+        value["example"],
+        "/knowledge/schemas/issue.open-bug.example.md"
+    );
+    assert!(value.get("guide").is_none(), "{stdout}");
+    f.write(
+        "knowledge/schemas/issue.open-feature.example.md",
+        &EXAMPLE.replace("kind: bug", "kind: feature"),
     );
     let (stdout, stderr, code) = f.run(&[
         "new",
@@ -53,9 +67,9 @@ fn the_document_the_created_line_the_id_and_the_json() {
         "--write",
     ]);
     assert_eq!(code, 0);
-    assert!(
-        stderr.starts_with("\nThe guide of the new document: the guidance and the example of each part.\n\n/knowledge/issues/open/feature/issue-002-x.md (Issue, state=open, kind=feature)\n"),
-        "{stderr}"
+    assert_eq!(
+        stderr,
+        "Write the document like the example in /knowledge/schemas/issue.open-feature.example.md\n"
     );
     // The index of each directory that holds the document lists it.
     assert_eq!(
@@ -68,11 +82,65 @@ fn the_document_the_created_line_the_id_and_the_json() {
         f.0.join("knowledge/issues/open/feature/issue-002-x.md")
             .exists()
     );
-    let (stdout, _, code) = f.run(&["new", "Schema", "--id", "schema-task", "--write"]);
+    let (stdout, stderr, code) = f.run(&["new", "Schema", "--id", "schema-task", "--write"]);
     assert_eq!(code, 0);
     assert_eq!(
         stdout,
-        "created /knowledge/schemas/schema-task.md\nupdated /knowledge/schemas/index.md\n"
+        "created /knowledge/schemas/task.schema.md\nupdated /knowledge/schemas/index.md\n"
+    );
+    assert!(
+        stderr.starts_with("A Schema document holds its schema in one YAML fence")
+            && stderr.ends_with("and the store's other schemas show how they are written.\n")
+            && stderr.lines().count() == 1,
+        "{stderr}"
+    );
+    let (stdout, _, code) = f.run(&["new", "Schema", "--id", "schema-note", "--json"]);
+    assert_eq!(code, 0);
+    let value: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert!(value.get("example").is_none(), "{stdout}");
+}
+
+// Where the schema has no example for the new document's states, `new`
+// still builds the document, and warns on stderr of the file that the
+// example would be, with `--json` too.
+// sokf-tests: CLI-6_AC-136
+#[test]
+fn a_missing_example_is_a_warning() {
+    let f = Fixture::new("new");
+    std::fs::remove_file(f.path("knowledge/schemas/issue.closed-bug.example.md")).unwrap();
+    let warning = "warning: new: the schema has no example for the new document's states, which would be /knowledge/schemas/issue.closed-bug.example.md\n";
+    let (stdout, stderr, code) = f.run(&["new", "Issue", "--slug", "x", "--state", "state=closed"]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stdout.starts_with("---\ntype: Issue\n"), "{stdout}");
+    assert_eq!(stderr, warning);
+    let (stdout, stderr, code) = f.run(&[
+        "new",
+        "Issue",
+        "--slug",
+        "x",
+        "--state",
+        "state=closed",
+        "--json",
+    ]);
+    assert_eq!(code, 0, "{stderr}");
+    let value: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert!(value.get("example").is_none(), "{stdout}");
+    assert_eq!(stderr, warning);
+    let (stdout, stderr, code) = f.run(&[
+        "new",
+        "Issue",
+        "--slug",
+        "x",
+        "--state",
+        "state=closed",
+        "--write",
+    ]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(stdout.starts_with("created /knowledge/issues/closed/bug/issue-002-x.md\n"));
+    assert_eq!(stderr, warning);
+    assert!(
+        f.0.join("knowledge/issues/closed/bug/issue-002-x.md")
+            .exists()
     );
 }
 
@@ -196,7 +264,7 @@ fn write_puts_lf_text_at_the_path_the_states_derive() {
 /// `refused` runs `sokf new` with `args` on `f`, checks that the command
 /// exits with 2, prints nothing on stdout, and writes nothing, then returns
 /// the command's stderr.
-fn refused(f: &Fixture, args: &[&str]) -> String {
+pub(crate) fn refused(f: &Fixture, args: &[&str]) -> String {
     let before = f.files();
     let mut full = vec!["--repo-root", f.root(), "new"];
     full.extend_from_slice(args);
@@ -207,30 +275,51 @@ fn refused(f: &Fixture, args: &[&str]) -> String {
     stderr
 }
 
-// sokf-tests: CLI-6_AC-16
+// A title that the units bound to it can't hold leaves no skeleton of the
+// schema, and the error gives one line for each unit that refuses it, with
+// the line of its rule in the schema.
+// sokf-tests: CLI-6_AC-131
 #[test]
-fn a_schema_that_derives_no_scaffold_exits_2_with_one_line_per_rule() {
+fn a_skeleton_that_the_title_refuses_exits_2_with_one_line_per_refusal() {
     let f = Fixture::new("new");
-    f.write(
-        "knowledge/schemas/cascade.md",
-        "---\ntype: Schema\nid: schema-cascade\ntitle: Cascade Schema\ndescription: Two rules short of a scaffold.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Cascade\n  id:\n    template: \"cascade-${:slug}\"\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks: []\n  - heading: Summary\n    level: 2\n    guidance: What the reader takes away.\n  - heading: Notes\n    level: 2\n    blocks:\n      - kind: bullet-list\n````\n",
+    f.write_schema(
+        "knowledge/schemas/cascade.schema.md",
+        "---\ntype: Schema\nid: schema-cascade\ntitle: Cascade Schema\ndescription: Two units bound to the title.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Cascade\n  id:\n    template: \"cascade-${:slug}\"\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        each: { text: { from: title } }\n  - heading: Notes\n    level: 2\n    blocks:\n      - kind: bullet-list\n        each: { text: { from: title } }\n````\n",
+        &[(
+            "",
+            r"---
+type: Cascade
+id: cascade-example
+title: Example
+---
+
+# Example
+
+Example
+
+## Notes
+
+- Example
+",
+        )],
     );
-    let stderr = refused(&f, &["Cascade", "--slug", "thing", "--write"]);
+    let stderr = refused(
+        &f,
+        &["Cascade", "--slug", "thing", "--title", "<div>", "--write"],
+    );
     let lines: Vec<&str> = stderr.lines().collect();
+    assert_eq!(lines.len(), 3, "{stderr}");
     assert_eq!(
-        lines[0], "error: new: the schema of `Cascade` derives no scaffold:",
+        lines[0], "error: new: the schema of `Cascade` derives no skeleton:",
         "{stderr}"
     );
-    // `stderr` has one line for each rule that stops the scaffold, and each
-    // line gives that rule's line number.
-    let at: Vec<&str> = lines
-        .iter()
-        .filter_map(|l| l.strip_prefix("  /knowledge/schemas/cascade.md:"))
-        .collect();
-    assert_eq!(at.len(), 2, "{stderr}");
-    for rest in at {
-        let line: usize = rest.split(':').next().unwrap().parse().unwrap();
-        assert!(line > 8, "{stderr}");
+    // Lines 20 and 25 of the schema bind the paragraph and the item to the
+    // title.
+    for (line, at) in lines[1..].iter().zip([
+        "  /knowledge/schemas/cascade.schema.md:20: ",
+        "  /knowledge/schemas/cascade.schema.md:25: ",
+    ]) {
+        assert!(line.starts_with(at) && line.contains("`<div>`"), "{stderr}");
     }
 }
 
@@ -244,16 +333,31 @@ fn two_roots(f: &Fixture) {
     );
     f.write(
         "other/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: other\nscope: test\n",
+        "sokf: \"0.8\"\nname: other\nscope: test\n",
     );
     f.write("other/index.md", "# other\n");
     f.write("other/schemas/index.md", "# schemas\n");
     let read = |p: &str| std::fs::read_to_string(f.0.join(p)).unwrap();
     f.write(
-        "other/schemas/issue.md",
-        &read("knowledge/schemas/issue.md").replace("/knowledge/issues", "/other/issues"),
+        "other/schemas/issue.schema.md",
+        &read("knowledge/schemas/issue.schema.md").replace("/knowledge/issues", "/other/issues"),
     );
-    f.write("other/schemas/note.md", &read("knowledge/schemas/note.md"));
+    f.write(
+        "other/schemas/note.schema.md",
+        &read("knowledge/schemas/note.schema.md"),
+    );
+    // Each copy keeps the examples of the schema that it copies.
+    for entry in std::fs::read_dir(f.path("knowledge/schemas")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        if name.ends_with(".example.md")
+            && (name.starts_with("issue.") || name.starts_with("note."))
+        {
+            f.write(
+                &format!("other/schemas/{name}"),
+                &read(&format!("knowledge/schemas/{name}")),
+            );
+        }
+    }
     f.write("other/notes/index.md", "# notes\n");
 }
 
@@ -383,9 +487,9 @@ fn a_sequence_number_wider_than_the_template_exits_2() {
 #[test]
 fn a_type_with_a_root_goes_in_the_root_and_refuses_a_directory_outside_it() {
     let f = Fixture::new("new");
-    let schema = std::fs::read_to_string(f.0.join("knowledge/schemas/note.md")).unwrap();
+    let schema = std::fs::read_to_string(f.0.join("knowledge/schemas/note.schema.md")).unwrap();
     f.write(
-        "knowledge/schemas/note.md",
+        "knowledge/schemas/note.schema.md",
         &schema.replacen(
             "line-limit: 40\n",
             "line-limit: 40\nroot: /knowledge/notes\n",
@@ -409,91 +513,6 @@ fn a_type_with_a_root_goes_in_the_root_and_refuses_a_directory_outside_it() {
     assert!(
         stderr.contains("/knowledge lies outside /knowledge/notes, the root of the type's schema"),
         "{stderr}"
-    );
-}
-
-/// `titled` writes the schema of the type `Titled`, whose id template is
-/// `titled-${:slug}` and whose frontmatter `title` has the rule `rule`.
-fn titled(f: &Fixture, rule: &str) {
-    f.write(
-        "knowledge/schemas/titled.md",
-        &format!(
-            "---\ntype: Schema\nid: schema-titled\ntitle: Titled Schema\ndescription: A type with a rule for its title.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Titled\n  id:\n    template: \"titled-${{:slug}}\"\n  title:\n{rule}sections:\n  - heading: {{ from: title }}\n    level: 1\n    blocks: []\n````\n"
-        ),
-    );
-}
-
-// sokf-tests: CLI-6_AC-6
-// sokf-tests: CLI-6_AC-42
-// sokf-tests: CLI-6_AC-66
-// sokf-tests: CLI-6_AC-67
-#[test]
-fn a_type_whose_schema_sets_a_rule_for_the_title_needs_title() {
-    let f = Fixture::new("new");
-    // A template with literal text or a typed placeholder, a pattern, and a
-    // list of choices each refuse every derived title, even one that would
-    // pass, and the error gives the example.
-    for (rule, example) in [
-        (
-            "    template: \"Add ${}\"\n    example: Add a portal\n",
-            "Add a portal",
-        ),
-        (
-            "    pattern: \"^Add \"\n    example: Add a portal\n",
-            "Add a portal",
-        ),
-        ("    enum: [Add one, Add two]\n", "Add one"),
-        (
-            "    template: \"${:word}\"\n    example: Portal\n",
-            "Portal",
-        ),
-    ] {
-        titled(&f, rule);
-        let stderr = refused(&f, &["Titled", "--slug", "add-portal"]);
-        assert!(
-            stderr.contains(&format!("`--title \"{example}\"`")),
-            "{rule}: {stderr}"
-        );
-        let (stdout, stderr, code) = f.run(&["new", "Titled", "--slug", "add-portal", "--id-only"]);
-        assert_eq!(
-            (stdout.as_str(), code),
-            ("titled-add-portal\n", 0),
-            "{stderr}"
-        );
-    }
-    // A title that `--title` gives passes or fails the rule.
-    titled(&f, "    template: \"Add ${}\"\n    example: Add a portal\n");
-    let (stdout, stderr, code) =
-        f.run(&["new", "Titled", "--slug", "p", "--title", "Add a portal"]);
-    assert_eq!(code, 0, "{stderr}");
-    assert!(stdout.contains("title: Add a portal\n"), "{stdout}");
-    let stderr = refused(&f, &["Titled", "--slug", "p", "--title", "Remove a portal"]);
-    assert!(stderr.contains("doesn't match the schema"), "{stderr}");
-    // A template of an untyped placeholder alone sets no rule.
-    titled(&f, "    template: \"${}\"\n    example: Add a portal\n");
-    let (stdout, stderr, code) = f.run(&["new", "Titled", "--slug", "spending-portal"]);
-    assert_eq!(code, 0, "{stderr}");
-    assert!(stdout.contains("title: Spending portal\n"), "{stdout}");
-    // A `const` is the title.
-    titled(&f, "    const: \"Titled: The one\"\n");
-    let (stdout, stderr, code) = f.run(&["new", "Titled", "--slug", "x"]);
-    assert_eq!(code, 0, "{stderr}");
-    assert!(stdout.contains("title: \"Titled: The one\"\n"), "{stdout}");
-    assert!(stdout.contains("# Titled: The one\n"), "{stdout}");
-}
-
-// sokf-tests: CLI-6_AC-68
-#[test]
-fn the_help_of_title_says_that_a_rule_needs_it() {
-    let (stdout, _, code) = run(&["new", "--help"]);
-    assert_eq!(code, 0);
-    let line = stdout
-        .lines()
-        .find(|l| l.trim_start().starts_with("--title"))
-        .unwrap_or_else(|| panic!("{stdout}"));
-    assert!(
-        line.contains("A type whose schema sets a rule for `title`, such as a template, needs it."),
-        "{line}"
     );
 }
 
@@ -565,7 +584,7 @@ fn seq_refuses_a_number_in_use_and_a_number_too_wide() {
 #[test]
 fn seq_refuses_a_type_with_no_seq_placeholder() {
     let f = Fixture::new("new");
-    titled(&f, "    template: \"${}\"\n    example: Add a portal\n");
+    titled(&f, "    template: \"${}\"\n", "Add a portal");
     let stderr = refused(&f, &["Titled", "--slug", "x", "--seq", "3", "--id-only"]);
     assert!(
         stderr.contains(
@@ -631,13 +650,30 @@ fn write_and_json_write_the_document_and_print_the_object() {
 /// `ISSUE_SCHEMA` is an Issue schema whose documents lie in the folder of
 /// their state, so that a new issue can land in a folder with no index yet.
 const ISSUE_SCHEMA: &str =
-    include_str!("../../../../lib/sokf-core/tests/fixtures/schemas/issue.md");
+    include_str!("../../../../lib/sokf-core/tests/fixtures/schemas/issue.schema.md");
+
+/// The examples of `ISSUE_SCHEMA`, one for each combination of its states,
+/// which lie beside it in `tests/fixtures/schemas/`.
+const ISSUE_EXAMPLES: crate::common::Examples = &[
+    (
+        "open",
+        include_str!("../../../../lib/sokf-core/tests/fixtures/schemas/issue.open.example.md"),
+    ),
+    (
+        "closed",
+        include_str!("../../../../lib/sokf-core/tests/fixtures/schemas/issue.closed.example.md"),
+    ),
+];
 
 // sokf-tests: CLI-6_AC-73
 #[test]
 fn write_leaves_no_index_stale() {
     let f = crate::common::project();
-    f.write("knowledge/schemas/issue.md", ISSUE_SCHEMA);
+    f.write_schema(
+        "knowledge/schemas/issue.schema.md",
+        ISSUE_SCHEMA,
+        ISSUE_EXAMPLES,
+    );
     let (out, err, code) = f.run(&["validate", "--fix"]);
     assert_eq!(code, 0, "{out}{err}");
     // A second run fixes nothing.

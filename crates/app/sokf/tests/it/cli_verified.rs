@@ -8,13 +8,42 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::common::{git, output, sokf};
+use crate::common::{Examples, example_path, git, output, sokf};
 
 /// `NOTE` is the schema of a note: a title and any prose.
-const NOTE: &str = "---\ntype: Schema\nid: schema-note\ntitle: Note Schema\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: { from: title }\n    level: 1\n    guidance: The title.\n    blocks:\n      - kind: prose\n        repeat: true\n        example: The kitchen, the week the flowers came.\n````\n";
+const NOTE: &str = "---\ntype: Schema\nid: schema-note\ntitle: Note Schema\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        repeat: true\n````\n";
 
 /// `DATASET` is the schema of a CSV file and its sidecar.
-const DATASET: &str = "---\ntype: Schema\nid: schema-dataset\ntitle: Dataset Schema\ndescription: A CSV file and its description.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Dataset\n  resource:\n    example: /knowledge/rates.csv\nasset-files: [\"/knowledge/**/*.csv\"]\npreamble:\n  guidance: What the data is.\n  blocks:\n    - kind: prose\n      max: { hard: 1, when-at-limit: 'Put the meaning of each column in the data itself.' }\n      example: Exchange rates by day.\n````\n";
+const DATASET: &str = "---\ntype: Schema\nid: schema-dataset\ntitle: Dataset Schema\ndescription: A CSV file and its description.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Dataset\n  resource: {}\nasset-files: [\"/knowledge/**/*.csv\"]\npreamble:\n  blocks:\n    - kind: prose\n      max: { hard: 1, when-at-limit: 'Put the meaning of each column in the data itself.' }\n````\n";
+
+/// The example of the schema `NOTE`.
+const NOTE_EXAMPLES: Examples = &[(
+    "",
+    r"---
+type: Note
+id: note-example
+title: Note example
+---
+
+# Note example
+
+The kitchen, the week the flowers came.
+",
+)];
+
+/// The example of the schema `DATASET`.
+const DATASET_EXAMPLES: Examples = &[(
+    "",
+    r"---
+type: Dataset
+id: dataset-example
+title: Dataset example
+resource: /knowledge/rates.csv
+---
+
+Exchange rates by day.
+",
+)];
 
 /// A `Repo` is a repository in a temporary directory, which the test
 /// commits to. Dropping it removes the directory.
@@ -44,10 +73,14 @@ impl Repo {
         let repo = Repo(dunce::canonicalize(&dir).unwrap());
         repo.write(
             "knowledge/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: notes\nscope: test\n",
+            "sokf: \"0.8\"\nname: notes\nscope: test\n",
         );
-        repo.write("knowledge/schemas/note.md", NOTE);
-        repo.write("knowledge/schemas/dataset.md", DATASET);
+        repo.write_schema("knowledge/schemas/note.schema.md", NOTE, NOTE_EXAMPLES);
+        repo.write_schema(
+            "knowledge/schemas/dataset.schema.md",
+            DATASET,
+            DATASET_EXAMPLES,
+        );
         if with_git {
             git(&repo.0, &["init", "-q"]);
         }
@@ -63,6 +96,15 @@ impl Repo {
         let path = self.0.join(rel);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    /// `write_schema` writes `text` as the Schema document at `rel`, and each
+    /// of `examples` beside it, as `example_path` names it.
+    pub(super) fn write_schema(&self, rel: &str, text: &str, examples: Examples) {
+        self.write(rel, text);
+        for (states, example) in examples {
+            self.write(&example_path(rel, states), example);
+        }
     }
 
     /// `fix` runs `sokf validate --fix`, which writes the indexes, and then
@@ -607,19 +649,20 @@ fn a_schema_documents_entry_lapses() {
         "description: A note.\nverified:\n  - { by: \"human:ann\", at: \"2026-01-02T00:00:00Z\" }\n",
         1,
     );
-    repo.write("knowledge/schemas/note.md", &verified);
+    repo.write_schema("knowledge/schemas/note.schema.md", &verified, NOTE_EXAMPLES);
     repo.commit("2026-01-02T12:00:00Z", "verify");
     none(&repo.warnings(false));
-    repo.write(
-        "knowledge/schemas/note.md",
-        &verified.replace("The title.", "The title of the note."),
+    repo.write_schema(
+        "knowledge/schemas/note.schema.md",
+        &verified.replace("line-limit: 0\n", "line-limit: 40\n"),
+        NOTE_EXAMPLES,
     );
     repo.commit("2026-02-01T00:00:00Z", "change");
     let out = repo.warnings(false);
     let found = lapsed(&out);
     assert_eq!(found.len(), 1, "{out}");
     assert!(
-        found[0].starts_with("/knowledge/schemas/note.md:7:"),
+        found[0].starts_with("/knowledge/schemas/note.schema.md:7:"),
         "{out}"
     );
 }

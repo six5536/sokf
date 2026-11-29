@@ -11,7 +11,7 @@ fn temp(name: &str) -> PathBuf {
     for (rel, text) in [
         (
             "knowledge/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
+            "sokf: \"0.8\"\nname: k\nscope: test\n",
         ),
         (
             "knowledge/a.md",
@@ -26,7 +26,7 @@ fn temp(name: &str) -> PathBuf {
             "---\ntype: Task\nid: c\nresource: /src/c.rs\nlinks:\n  - rel: depends-on\n    to: a\n  - rel: references\n    to: gone\n---\n\n# C\n\n[a][sokf:a]\n",
         ),
         (
-            "knowledge/schemas/note.md",
+            "knowledge/schemas/note.schema.md",
             "---\ntype: Schema\nid: note\n---\n\n````yaml\nline-limit: 0\nadditional-files: '/docs/*.md'\nfrontmatter:\n  type:\n    const: Note\nsections: []\n````\n",
         ),
         (
@@ -127,7 +127,7 @@ fn the_layout_has_no_edge_and_a_node_start_has_its_edges() {
             "/knowledge",
             "  /knowledge/a.md",
             "  /knowledge/schemas",
-            "    /knowledge/schemas/note.md",
+            "    /knowledge/schemas/note.schema.md",
             "  /knowledge/sub",
             "    /knowledge/sub/b.md",
             "    /knowledge/sub/c.md",
@@ -141,7 +141,7 @@ fn the_layout_has_no_edge_and_a_node_start_has_its_edges() {
             "/knowledge",
             "/knowledge/a.md",
             "/knowledge/schemas",
-            "/knowledge/schemas/note.md",
+            "/knowledge/schemas/note.schema.md",
             "/knowledge/sub",
             "/knowledge/sub/b.md",
             "/knowledge/sub/c.md",
@@ -331,7 +331,7 @@ fn outside_directories_file_starts_and_projections() {
             "  /knowledge",
             "    /knowledge/a.md",
             "    /knowledge/schemas",
-            "      /knowledge/schemas/note.md",
+            "      /knowledge/schemas/note.schema.md",
             "    /knowledge/sub",
             "      /knowledge/sub/b.md",
             "      /knowledge/sub/c.md",

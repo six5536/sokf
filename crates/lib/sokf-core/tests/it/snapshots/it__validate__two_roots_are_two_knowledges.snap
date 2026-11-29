@@ -23,7 +23,7 @@ expression: json(&report)
       "message": "the directory has no `index.md` (SOKF_FORMAT_96)"
     },
     {
-      "path": "/other/schemas/note.md",
+      "path": "/other/schemas/note.schema.md",
       "line": 2,
       "message": "frontmatter key `description` is missing (schema schema-document, key `description`) (TL_54)"
     }

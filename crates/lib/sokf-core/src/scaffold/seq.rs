@@ -268,6 +268,7 @@ fn elsewhere(
         .filter(|r| r != store && r.starts_with(dir))
         .collect();
     let scope = elsewhere::Scope {
+        store,
         dir,
         nested: &nested,
     };

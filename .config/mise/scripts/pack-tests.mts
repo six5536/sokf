@@ -163,7 +163,7 @@ function main(): number {
     console.error("pack-tests: usage: pack-tests.mts <pack id> <argument of node --test>...");
     return 2;
   }
-  // A PACK_TESTS of only `all`, as a coverage task sets it, needs no report of pakf.
+  // A PACK_TESTS of only `all`, as a coverage session sets it, needs no report of pakf.
   const ids = asked(process.env);
   const all = ids.length > 0 && ids.every((id) => id === "all");
   let tests: PackTests;

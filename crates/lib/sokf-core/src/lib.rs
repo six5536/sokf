@@ -64,14 +64,12 @@ mod walk;
 
 pub use agent_harness_adapter_core::Scope as HarnessScope;
 pub use api::{
-    ALL_HARNESSES, BlockGuide, DocumentGuide, FormatEntry, FormatType, FormatsJson, GraphOptions,
-    GuideCounts, GuideLabel, GuideLimit, GuideLimitKind, GuideOptions, GuideReport, HarnessDirs,
-    HarnessOptions, HarnessReport, HarnessResult, InfoLayer, InitOptions, InitResult, KeyGuide,
-    LabelGuide, LinkGuide, Loaded, NewOptions, NewResult, PartResult, PreambleGuide, RuleLabel,
-    RuleLimit, SectionGuide, TypeMatch, ValidateOptions, check_repository, graph, guide,
-    harness_diff, harness_ids, harness_install, harness_status, info_formats, info_formats_json,
-    info_grammar, init, load_for_lookup, load_keys_for, load_model, load_repository,
-    load_with_keys, load_working, locate, new, validate,
+    ALL_HARNESSES, DocumentGuide, FormatEntry, FormatType, FormatsJson, GraphOptions, GuideOptions,
+    GuideReport, HarnessDirs, HarnessOptions, HarnessReport, HarnessResult, InfoLayer, InitOptions,
+    InitResult, Loaded, NewOptions, NewResult, PartResult, TypeMatch, ValidateOptions,
+    check_repository, graph, guide, harness_diff, harness_ids, harness_install, harness_status,
+    info_formats, info_formats_json, info_grammar, init, load_for_lookup, load_keys_for,
+    load_model, load_repository, load_with_keys, load_working, locate, new, validate,
 };
 pub use cache::{
     CACHE_DIR, Cache, CacheMode, FileState, STORE_FILE, STORE_FORMAT, StoreView, SyncStats,

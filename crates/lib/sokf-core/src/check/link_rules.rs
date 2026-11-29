@@ -4,7 +4,7 @@
 
 use tramlines_core::text;
 
-use super::{CheckOutput, Ctx, Gate};
+use super::{CheckOutput, Ctx};
 use crate::{
     Finding, Locator, RepoPath,
     grammar::{LinkRule, SokfSchema, States},
@@ -13,9 +13,10 @@ use crate::{
 };
 
 /// `check` checks the `links` of the document at `path`, from its core
-/// fields `core`, against the edges that its schema demands and permits. Each finding names its schema and the link's `rel` in
-/// its location. Each gated rule, a rule whose `only` limits it to some
-/// lifecycle states, records the entries that it matched.
+/// fields `core`, against the edges that its schema demands and permits.
+/// Each finding names its schema and the link's `rel` in its location. In
+/// an example, every link counts towards its rule, because an example's
+/// links name the documents of another project.
 // sokf-implements: SOKF_SCHEMA_33
 // sokf-implements: SOKF_SCHEMA_34
 pub fn check(
@@ -32,20 +33,11 @@ pub fn check(
     // because a reader looks for that `rel` in the schema's `links`.
     let at = |rel: &str| locator.at(format!("link `{rel}`"));
     for rule in schema.links.iter().filter(|r| r.common.only.admits(states)) {
-        if rule.common.only.is_gated() {
-            for e in entries.iter().filter(|e| e.rel == rule.rel) {
-                out.gates.push(Gate {
-                    line: e.line,
-                    only: rule.common.only.clone(),
-                    rule: rule.common.line,
-                });
-            }
-        }
         let count = entries
             .iter()
             .filter(|e| e.rel == rule.rel)
             .filter(|e| {
-                if ctx.scaffold {
+                if ctx.example {
                     return true;
                 }
                 let Some(k) = ctx.knowledge else {

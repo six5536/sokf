@@ -7,7 +7,22 @@ use crate::common::Fixture;
 
 /// `LINE_SCHEMA` is a schema whose one paragraph has the format
 /// `shared-line`, which no layer below `formats.d` declares.
-const LINE_SCHEMA: &str = "---\ntype: Schema\nid: schema-line\ntitle: Line schema\ndescription: A line.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Line\nsections:\n  - heading: { from: title }\n    level: 1\n    guidance: The line.\n    blocks:\n      - kind: prose\n        each:\n          format: shared-line\n          example: A line.\n````\n";
+const LINE_SCHEMA: &str = "---\ntype: Schema\nid: schema-line\ntitle: Line schema\ndescription: A line.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Line\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        each:\n          format: shared-line\n````\n";
+
+/// The example of `LINE_SCHEMA`.
+const LINE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Line
+id: line-example
+title: Line example
+---
+
+# Line example
+
+A line.
+",
+)];
 
 /// `ONE` and `TWO` are the files of two tools in `formats.d`, each in a
 /// folder of its own.
@@ -21,7 +36,11 @@ const ANY_LINE: &str = "registry:\n  shared-line:\n    pattern: '.*'\n    exampl
 /// document of it whose paragraph is `line`.
 fn with_line(line: &str) -> Fixture {
     let f = Fixture::new("clean");
-    f.write("knowledge/schemas/line.md", LINE_SCHEMA);
+    f.write_schema(
+        "knowledge/schemas/line.schema.md",
+        LINE_SCHEMA,
+        LINE_EXAMPLES,
+    );
     f.write(
         "knowledge/line.md",
         &format!("---\ntype: Line\nid: line\ntitle: Line\n---\n\n# Line\n\n{line}\n"),
@@ -63,7 +82,7 @@ fn a_store_that_a_nested_file_of_roots_d_lists_is_checked() {
     let f = Fixture::new("clean");
     f.write(
         "vendor/kb/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: kb\nscope: vendor\n",
+        "sokf: \"0.8\"\nname: kb\nscope: vendor\n",
     );
     f.write(
         ".sokf/roots.d/pakf/@six5536/rust/roots.toml",

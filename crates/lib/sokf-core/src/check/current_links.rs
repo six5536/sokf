@@ -21,7 +21,7 @@ use crate::{
 // sokf-implements: SOKF_SCHEMA_54
 // sokf-implements: SOKF_SCHEMA_109
 pub fn check(doc: &DocView<'_>, schema: &SokfSchema, ctx: &Ctx<'_>, out: &mut CheckOutput) {
-    if ctx.scaffold || schema.current_links.is_empty() {
+    if ctx.example || schema.current_links.is_empty() {
         return;
     }
     let Some(k) = ctx.knowledge else {

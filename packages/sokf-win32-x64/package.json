@@ -1,6 +1,6 @@
 {
   "name": "@six5536/sokf-win32-x64",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Prebuilt sokf binary for win32-x64. Unstable: its commands, options and file formats can change in any release.",
   "keywords": [
     "cli",

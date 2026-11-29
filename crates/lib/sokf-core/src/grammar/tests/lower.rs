@@ -22,7 +22,7 @@ fn compile_text(text: &str) -> std::result::Result<SokfSchema, Vec<String>> {
         &grammar,
         &registry,
         &regexes,
-        &RepoPath::parse("/k/schemas/s.md").unwrap(),
+        &RepoPath::parse("/k/schemas/s.schema.md").unwrap(),
         "s",
     )
     .map(|(schema, _)| schema)
@@ -36,7 +36,7 @@ fn compile_text(text: &str) -> std::result::Result<SokfSchema, Vec<String>> {
 #[test]
 fn lowers_cited_by() {
     let c = compile_text(
-        "line-limit: 0\nlifecycle:\n  - { key: scope, states: [public, internal] }\nfrontmatter:\n  type: {const: Contract}\ncited-by:\n  - from-type: Stories\n    keys: criteria\n    only: { scope: [public] }\n    severity: warn\n  - from-type: [Overview, Design]\nsections:\n  - heading: Criteria\n    level: 1\n    rule-id: criteria\n    guidance: d\n    blocks:\n      - kind: bullet-list\n        each: {pattern: '^(?P<id>C-\\d+): .+$', key: id, example: 'C-1: it works'}\n",
+        "line-limit: 0\nlifecycle:\n  - { key: scope, states: [public, internal] }\nfrontmatter:\n  type: {const: Contract}\ncited-by:\n  - from-type: Stories\n    keys: criteria\n    only: { scope: [public] }\n    severity: warn\n  - from-type: [Overview, Design]\nsections:\n  - heading: Criteria\n    level: 1\n    rule-id: criteria\n    blocks:\n      - kind: bullet-list\n        each: {pattern: '^(?P<id>C-\\d+): .+$', key: id}\n",
     )
     .unwrap();
     assert_eq!(c.cited_by.len(), 2);
@@ -67,7 +67,7 @@ fn lowers_cited_by() {
 #[test]
 fn an_entry_takes_a_condition_of_several_maps() {
     let c = compile_text(
-        "line-limit: 0\nlifecycle:\n  - { key: scope, states: [public, internal] }\n  - { key: kind, states: [api, tool] }\nfrontmatter:\n  type: {const: Contract}\nlinks:\n  - rel: relates-to\n    min: 0\n    only: [{ scope: public }, { kind: tool }]\n    guidance: d\nplans-paths:\n  - section: files\n    only: [{ scope: public }, { kind: tool }]\ncited-by:\n  - from-type: Stories\n    only: [{ scope: public }, { kind: tool }]\nsections:\n  - heading: Files\n    level: 1\n    rule-id: files\n    guidance: d\n    blocks:\n      - kind: bullet-list\n        example: '[the file](/src/main.rs)'\n",
+        "line-limit: 0\nlifecycle:\n  - { key: scope, states: [public, internal] }\n  - { key: kind, states: [api, tool] }\nfrontmatter:\n  type: {const: Contract}\nlinks:\n  - rel: relates-to\n    min: 0\n    only: [{ scope: public }, { kind: tool }]\nplans-paths:\n  - section: files\n    only: [{ scope: public }, { kind: tool }]\ncited-by:\n  - from-type: Stories\n    only: [{ scope: public }, { kind: tool }]\nsections:\n  - heading: Files\n    level: 1\n    rule-id: files\n    blocks:\n      - kind: bullet-list\n",
     )
     .unwrap();
     let states = |scope: &str, kind: &str| {
@@ -96,7 +96,7 @@ fn an_entry_takes_a_condition_of_several_maps() {
 fn lowers_from_marker_and_markers() {
     let schema = |cited: &str, markers: &str| {
         format!(
-            "line-limit: 0\nfrontmatter:\n  type: {{const: Contract}}\n{markers}cited-by:\n{cited}sections:\n  - heading: Criteria\n    level: 1\n    guidance: d\n    blocks:\n      - kind: bullet-list\n        each: {{pattern: '^(?P<id>C-\\d+): .+$', key: id, key-of: criteria, example: 'C-1: it works'}}\n"
+            "line-limit: 0\nfrontmatter:\n  type: {{const: Contract}}\n{markers}cited-by:\n{cited}sections:\n  - heading: Criteria\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each: {{pattern: '^(?P<id>C-\\d+): .+$', key: id, key-of: criteria}}\n"
         )
     };
     let c = compile_text(&schema(
@@ -151,16 +151,10 @@ fn lowers_from_marker_and_markers() {
 #[test]
 fn lowers_the_grammar_guide_schema() {
     let c = compile_text(
-        "line-limit: 120\nguidance: One bug or one feature, and what closed it.\nroot: /knowledge/issues\nlifecycle:\n  - { key: state, states: [open, closed], path: true }\n  - { key: kind, states: [bug, feature] }\nfrontmatter:\n  type:\n    const: Issue\n  id:\n    template: 'issue-${:seq}-${:slug}'\n  reviewers:\n    list: true\n    format: document-id\n    min: 1\n    optional: true\nlinks:\n  - rel: implements\n    to-type: [Feature]\n    guidance: d\n  - rel: relates-to\n    min: 0\n    guidance: d\nsections:\n  - heading: { from: title }\n    level: 1\n    guidance: The title.\n  - heading: Reproduction\n    level: 2\n    only: { kind: bug }\n    guidance: d\n    blocks:\n      - kind: code\n        lang: [rust, any]\n      - kind: table\n        columns: [Name, Type]\n        each: { pattern: '^`(?P<name>[a-z-]+)`', key: name, unique: repository, example: '`name` | string' }\n      - kind: group\n        repeat: true\n        blocks:\n          - { kind: prose, max: { hard: 1, when-at-limit: 'Write a second need as a group of its own.' }, each: { format: user-story } }\n  - heading: { template: '${name:word} flow', key: name, example: main flow }\n    repeat: true\n    level: 2\n    rule-id: flows\n    guidance: d\n  - heading: Conclusion\n    level: 2\n    only: { state: closed }\n    renamed-from: [Result]\n    guidance: d\n    blocks: []\nprohibited-patterns:\n  - pattern: '\\bTODO\\b'\n    message: A finished document contains no TODO.\nformats:\n  requirement-ears:\n    pattern: '.*'\n    example: x\nexamples:\n  - document: |\n      ---\n      type: Issue\n      ---\n",
+        "line-limit: 120\nroot: /knowledge/issues\nlifecycle:\n  - { key: state, states: [open, closed], path: true }\n  - { key: kind, states: [bug, feature] }\nfrontmatter:\n  type:\n    const: Issue\n  id:\n    template: 'issue-${:seq}-${:slug}'\n  reviewers:\n    list: true\n    format: document-id\n    min: 1\n    optional: true\nlinks:\n  - rel: implements\n    to-type: [Feature]\n  - rel: relates-to\n    min: 0\nsections:\n  - heading: { from: title }\n    level: 1\n  - heading: Reproduction\n    level: 2\n    only: { kind: bug }\n    blocks:\n      - kind: code\n        lang: [rust, any]\n      - kind: table\n        columns: [Name, Type]\n        each: { pattern: '^`(?P<name>[a-z-]+)`', key: name, unique: repository }\n      - kind: group\n        repeat: true\n        blocks:\n          - { kind: prose, max: { hard: 1, when-at-limit: 'Write a second need as a group of its own.' }, each: { format: user-story } }\n  - heading: { template: '${name:word} flow', key: name }\n    repeat: true\n    level: 2\n    rule-id: flows\n  - heading: Conclusion\n    level: 2\n    only: { state: closed }\n    renamed-from: [Result]\n    blocks: []\nprohibited-patterns:\n  - pattern: '\\bTODO\\b'\n    message: A finished document contains no TODO.\nformats:\n  requirement-ears:\n    pattern: '.*'\n    example: x\n",
     )
     .unwrap();
     assert_eq!(c.dispatch, Dispatch::Type("Issue".into()));
-    assert_eq!(c.core.core.examples.len(), 1);
-    assert_eq!(
-        c.core.core.guidance.as_deref(),
-        Some("One bug or one feature, and what closed it.")
-    );
-    assert_eq!(c.core.sections[0].guidance.as_deref(), Some("The title."));
     assert_eq!(c.core.core.line_limit, 120);
     assert_eq!(c.root.as_deref(), Some("/knowledge/issues"));
     assert_eq!(c.core.core.lifecycle.len(), 2);
@@ -228,7 +222,7 @@ fn lowers_the_grammar_guide_schema() {
 #[test]
 fn a_schema_writes_its_templates_with_its_own_types() {
     let c = compile_text(
-        "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {template: '${:requirement-code}', example: LINK}\ntypes:\n  kind: [Performance, Capacity]\nsections:\n  - heading: { template: '${:int}.${:int} ${id:requirement-id} ${:kind}', key: id, example: 2.1 LINK-3 Performance }\n    level: 1\n    guidance: d\n    blocks: []\n",
+        "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {template: '${:requirement-code}'}\ntypes:\n  kind: [Performance, Capacity]\nsections:\n  - heading: { template: '${:int}.${:int} ${id:requirement-id} ${:kind}', key: id }\n    level: 1\n    blocks: []\n",
     )
     .unwrap();
     assert!(
@@ -256,7 +250,7 @@ fn a_schema_writes_its_templates_with_its_own_types() {
 
 #[test]
 fn additional_files_and_any_lang() {
-    let c = compile_text("line-limit: 0\nadditional-files: '/README.md'\npreamble:\n  guidance: d\n  blocks:\n    - kind: code\n      lang: any\n").unwrap();
+    let c = compile_text("line-limit: 0\nadditional-files: '/README.md'\npreamble:\n  blocks:\n    - kind: code\n      lang: any\n").unwrap();
     assert_eq!(c.dispatch, Dispatch::Globs(vec!["/README.md".into()]));
     assert_eq!(
         c.core.preamble.as_ref().unwrap().blocks.as_ref().unwrap()[0].lang,
@@ -314,27 +308,27 @@ fn semantic_refusals() {
             "`archived` together with `lifecycle`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    only: {s: a}\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    only: {s: a}\n",
             "`only` without a lifecycle",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nlifecycle:\n  - {key: s, states: [a]}\nsections:\n  - heading: A\n    level: 1\n    only: {t: a}\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nlifecycle:\n  - {key: s, states: [a]}\nsections:\n  - heading: A\n    level: 1\n    only: {t: a}\n",
             "does not declare",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nlifecycle:\n  - {key: s, states: [a]}\nsections:\n  - heading: A\n    level: 1\n    only: {s: z}\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nlifecycle:\n  - {key: s, states: [a]}\nsections:\n  - heading: A\n    level: 1\n    only: {s: z}\n",
             "which is no state of `s`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n  - heading: B\n    level: 3\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n  - heading: B\n    level: 3\n",
             "skips a level",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^(?P<k>a)$', key: k, example: a }\n    level: 1\n    guidance: d\n    for-each-key-of: nope\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^(?P<k>a)$', key: k }\n    level: 1\n    for-each-key-of: nope\n",
             "`for-each-key-of` names no set `nope`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^(?P<k>a)$', key: k, example: a }\n    level: 1\n    guidance: d\n    for-each-key-of: bare\n    blocks:\n      - kind: prose\n        rule-id: bare\n        each: {pattern: '^b$', example: b}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^(?P<k>a)$', key: k }\n    level: 1\n    for-each-key-of: bare\n    blocks:\n      - kind: prose\n        rule-id: bare\n        each: {pattern: '^b$'}\n",
             "`for-each-key-of` names set `bare`, which holds no key",
         ),
         // sokf-tests: EXT-9_AC-5
@@ -343,7 +337,7 @@ fn semantic_refusals() {
             "`keys` names no set `nope`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\ncited-by:\n  - from-type: Stories\n    keys: bare\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        rule-id: bare\n        each: {pattern: '^b$', example: b}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\ncited-by:\n  - from-type: Stories\n    keys: bare\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        rule-id: bare\n        each: {pattern: '^b$'}\n",
             "`keys` names set `bare`, which holds no key",
         ),
         (
@@ -359,51 +353,51 @@ fn semantic_refusals() {
             "`only` without a lifecycle",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { template: 'A ${k:int}', key: k, key-derives-from: {rule: nope, separator: _}, example: A 1 }\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { template: 'A ${k:int}', key: k, key-derives-from: {rule: nope, separator: _} }\n    level: 1\n",
             "`key-derives-from` names no set `nope`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {template: '${k:word}: ${}', key: k, key-derives-from: {from: code, separator: _}, example: 'X_1: y'}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {template: '${k:word}: ${}', key: k, key-derives-from: {from: code, separator: _}}\n",
             "`key-derives-from` names no frontmatter key `code`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {pattern: '^[A-Z]+$', example: X}\nsections:\n  - heading: { template: 'A ${k:int}', key: k, key-derives-from: {rule: a, from: code, separator: _}, example: A 1 }\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {pattern: '^[A-Z]+$'}\nsections:\n  - heading: { template: 'A ${k:int}', key: k, key-derives-from: {rule: a, from: code, separator: _} }\n    level: 1\n",
             "exactly one of",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {pattern: '^[A-Z]+$', example: X}\nsections:\n  - heading: { template: 'A ${k:int}', key-derives-from: {from: code, separator: '-'}, example: A 1 }\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  code: {pattern: '^[A-Z]+$'}\nsections:\n  - heading: { template: 'A ${k:int}', key-derives-from: {from: code, separator: '-'} }\n    level: 1\n",
             "requires",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    rule-id: a\n    guidance: d\n  - heading: B\n    level: 1\n    rule-id: a\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    rule-id: a\n  - heading: B\n    level: 1\n    rule-id: a\n",
             "declared twice",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: code\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: code\n",
             "requires `lang`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: table\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: table\n",
             "requires `columns`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: group\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: group\n",
             "requires `blocks`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {format: nope}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {format: nope}\n",
             "`format` names no format `nope`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {format: requirement-ears, key: id, example: x}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {format: requirement-ears, key: id}\n",
             "captures a key itself",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {pattern: 'x', key: k, example: x}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {pattern: 'x', key: k}\n",
             "`key` `k` names no hole or named group of the rule's shape",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^x$', key: k, example: x }\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { pattern: '^x$', key: k }\n    level: 1\n",
             "`key` `k` names no hole or named group of the rule's shape",
         ),
         (
@@ -411,7 +405,7 @@ fn semantic_refusals() {
             "more than one",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  other: {template: 'x-${:seq}', seq-width: 2, example: x-01}\nsections: []\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  other: {template: 'x-${:seq}', seq-width: 2}\nsections: []\n",
             "`seq-width` applies to the `id` template alone",
         ),
         (
@@ -420,7 +414,7 @@ fn semantic_refusals() {
         ),
         (
             "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  s: {enum: [a]}\nlifecycle:\n  - {key: s, states: [a]}\nsections: []\n",
-            "it is not repeated under `frontmatter`",
+            "is a lifecycle dimension and a key under `frontmatter`",
         ),
         (
             "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  id: {template: 'x-${:seq}', enum: [x]}\nsections: []\n",
@@ -428,22 +422,18 @@ fn semantic_refusals() {
         ),
         (
             "line-limit: 0\nfrontmatter:\n  type: {const: X}\n  id: {template: 'x-${:int}'}\nsections: []\n",
-            "an id holds only the holes a new document is filled with",
+            "an id holds only `${:seq}`, `${:slug}` and `${<lifecycle key>}`, not an `int`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: 'A ${x}'\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: 'A ${x}'\n    level: 1\n",
             "holds a hole",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { template: 'A ${x}' }\n    level: 1\n    guidance: d\n",
-            "a rule that declares `template` carries an `example` of it",
-        ),
-        (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {text: a, pattern: b}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {text: a, pattern: b}\n",
             "a rule has one shape",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    guidance: d\n    blocks:\n      - kind: prose\n        each: {template: 'a ${x:nope}', example: a b}\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    blocks:\n      - kind: prose\n        each: {template: 'a ${x:nope}'}\n",
             "no type `nope`",
         ),
         (
@@ -451,11 +441,11 @@ fn semantic_refusals() {
             "reserved",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    for-each-key-of: a\n    guidance: d\n",
-            "the heading declares `key`",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: A\n    level: 1\n    for-each-key-of: a\n",
+            "`for-each-key-of` on a section whose heading declares no `key`",
         ),
         (
-            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { template: 'A ${x}', example: A b }\n    renamed-from: [B]\n    level: 1\n    guidance: d\n",
+            "line-limit: 0\nfrontmatter:\n  type: {const: X}\nsections:\n  - heading: { template: 'A ${x}' }\n    renamed-from: [B]\n    level: 1\n",
             "`renamed-from` beside a heading that varies",
         ),
     ];
@@ -477,7 +467,7 @@ fn semantic_refusals() {
 // sokf-tests: EXT-2_AC-2
 #[test]
 fn asset_files_dispatch_and_glob_rules() {
-    // The schema is at `/k/schemas/s.md`, so its knowledge root is `/k`.
+    // The schema is at `/k/schemas/s.schema.md`, so its knowledge root is `/k`.
     let ok = compile_text(
         "line-limit: 0\nroot: /k/media\nlifecycle:\n  - {key: s, states: [a], path: true}\nfrontmatter:\n  type: {const: Image}\nasset-files: ['/k/media/**/*.png', '/k/media/**/*.jpg']\nsections: []\n",
     )
@@ -565,7 +555,7 @@ proptest::proptest! {
         state in proptest::sample::select(vec!["feature", "bug", "chore"]),
     ) {
         let c = compile_text(&format!(
-            "line-limit: 0\nlifecycle:\n  - {{ key: kind, states: [feature, bug, chore] }}\nfrontmatter:\n  type:\n    const: Issue\n  id:\n    template: '{template}'\n    seq-width: {width}\nsections:\n  - heading: {{ from: title }}\n    level: 1\n    guidance: The title.\n"
+            "line-limit: 0\nlifecycle:\n  - {{ key: kind, states: [feature, bug, chore] }}\nfrontmatter:\n  type:\n    const: Issue\n  id:\n    template: '{template}'\n    seq-width: {width}\nsections:\n  - heading: {{ from: title }}\n    level: 1\n"
         ))
         .unwrap();
         let t = c.core.core.id_template().unwrap();
@@ -593,7 +583,7 @@ fn a_schema_with_only_warnings_compiles_with_them() {
     let grammar = load_grammar().unwrap();
     let regexes = RegexCache::new();
     let registry = super::requirements();
-    let path = RepoPath::parse("/k/schemas/s.md").unwrap();
+    let path = RepoPath::parse("/k/schemas/s.schema.md").unwrap();
     let warned = "line-limit: 0\ncurrent-links: ['^__Planned__: ']\nfrontmatter:\n  type: {const: Note}\nsections: []\n";
     let (_, warnings) = compile(
         &yaml::parse(warned, 1).unwrap(),

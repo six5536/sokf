@@ -74,6 +74,57 @@ fn on_branch(tree: &TempTree, name: &str, id: &str) {
     git(tree.dir(), &["switch", "-q", "main"]);
 }
 
+/// `TASK_SCHEMA` is a schema of numbered tasks with no `root`, so the scan
+/// of the other branches and worktrees looks in the whole store, its
+/// `schemas/` with it.
+const TASK_SCHEMA: &str = "---\ntype: Schema\nid: schema-task\ntitle: Task Schema\ndescription: A numbered task.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Task\n  id:\n    template: \"task-${:seq}-${:slug}\"\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n````\n";
+
+/// `task` is the text of a task with `id`.
+fn task(id: &str) -> String {
+    format!("---\ntype: Task\nid: {id}\ntitle: Elsewhere\n---\n\n# Elsewhere\n\nMend the fence.\n")
+}
+
+// An example describes another project, so the number in its id is in use
+// nowhere: not in the working tree, not on another branch, and not in
+// another worktree, while a document of the type on the same branch still
+// counts.
+// sokf-tests: CLI-6_AC-133
+#[test]
+fn an_example_gives_no_number_anywhere() {
+    let tree = TempTree::fixture("new");
+    tree.write_schema(
+        "knowledge/schemas/task.schema.md",
+        TASK_SCHEMA,
+        &[("", task("task-007-here").as_str())],
+    );
+    tree.write("knowledge/task-001-first.md", &task("task-001-first"));
+    committed(&tree);
+    git(tree.dir(), &["switch", "-q", "-c", "other"]);
+    tree.write(
+        "knowledge/schemas/task.example.md",
+        &task("task-009-branch"),
+    );
+    tree.write("knowledge/task-003-real.md", &task("task-003-real"));
+    git(tree.dir(), &["add", "-A"]);
+    git(tree.dir(), &["commit", "-q", "-m", "other"]);
+    git(tree.dir(), &["switch", "-q", "main"]);
+    let other = TempTree::empty("new-worktree-example");
+    let wt = other.dir().join("wt");
+    git(
+        tree.dir(),
+        &["worktree", "add", "-q", "-b", "agent", wt.to_str().unwrap()],
+    );
+    std::fs::write(
+        wt.join("knowledge/schemas/task.example.md"),
+        task("task-008-worktree"),
+    )
+    .unwrap();
+    let mut o = new_options(tree.dir(), "Task");
+    o.slug = Some("next".into());
+    o.id_only = true;
+    assert_eq!(new(&tree.root(), &o).unwrap().id, "task-004-next");
+}
+
 // sokf-tests: CLI-6_AC-4
 #[test]
 fn a_number_on_another_branch_is_left_free() {
@@ -275,7 +326,7 @@ fn a_nested_store_keeps_its_numbers_to_itself() {
     );
     tree.write(
         "knowledge/vendor/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: vendor\nscope: test\n",
+        "sokf: \"0.8\"\nname: vendor\nscope: test\n",
     );
     committed(&tree);
     git(tree.dir(), &["switch", "-q", "-c", "vendored"]);

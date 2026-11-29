@@ -12,8 +12,13 @@ pub enum FileKind {
     Manifest,
     /// An `index.md` inside a knowledge root.
     Index,
-    /// A `.md` file in `schemas/` at a knowledge root, except `index.md`.
+    /// A file directly in `schemas/` at a knowledge root whose name ends in
+    /// `.schema.md`.
     Schema,
+    /// A file directly in `schemas/` at a knowledge root whose name ends in
+    /// `.example.md`: an example of the schema beside it, which is no
+    /// document of the store (`SOKF_FORMAT_261`).
+    Example,
     /// Any other `.md` file inside a knowledge root.
     Document,
     /// A file that is none of the preceding kinds: a candidate additional file.
@@ -151,7 +156,14 @@ impl Tree {
 
     /// `classify` returns the index of the innermost root that `path` lies
     /// under, if any, and the kind of the file, as the store structure of
-    /// sokf-format-spec defines it.
+    /// sokf-format-spec defines it. The name alone tells a Schema document,
+    /// an example, and the index of `schemas/` apart. Any other file under
+    /// `schemas/`, at any depth, apart from an index, is a candidate, which
+    /// the build reports (`SOKF_FORMAT_3`), so that no file there becomes a
+    /// document of the store.
+    // sokf-implements: SOKF_FORMAT_120
+    // sokf-implements: FORMAT-6_AC-1
+    // sokf-implements: FORMAT-6_AC-2
     pub fn classify(path: &RepoPath, roots: &[RepoPath]) -> (Option<usize>, FileKind) {
         let Some(root_index) = innermost(roots, path) else {
             return (None, FileKind::Candidate);
@@ -165,13 +177,78 @@ impl Tree {
             FileKind::Candidate
         } else if name == "index.md" {
             FileKind::Index
-        } else if parent == root.join("schemas") {
-            FileKind::Schema
+        } else if let Some(schemas) = root.join("schemas")
+            && path.starts_with(&schemas)
+        {
+            if parent.as_ref() != Some(&schemas) {
+                FileKind::Candidate
+            } else if name.ends_with(SCHEMA_SUFFIX) {
+                FileKind::Schema
+            } else if name.ends_with(EXAMPLE_SUFFIX) {
+                FileKind::Example
+            } else {
+                FileKind::Candidate
+            }
         } else {
             FileKind::Document
         };
         (Some(root_index), kind)
     }
+}
+
+/// `SCHEMA_SUFFIX` ends the name of a Schema document (`SOKF_FORMAT_257`).
+pub const SCHEMA_SUFFIX: &str = ".schema.md";
+
+/// `EXAMPLE_SUFFIX` ends the name of an example (`SOKF_FORMAT_258`).
+pub const EXAMPLE_SUFFIX: &str = ".example.md";
+
+/// `schema_name` returns the name of the Schema document at `path`: its
+/// file name without `.schema.md`, or `None` when the name has another
+/// ending.
+pub fn schema_name(path: &RepoPath) -> Option<&str> {
+    path.file_name().strip_suffix(SCHEMA_SUFFIX)
+}
+
+/// `example_name` returns the name of the example of the schema named `name`
+/// at `states`, the states of its lifecycle in the order of its keys:
+/// `<name>.<states>.example.md`, with the states joined by hyphens, or
+/// `<name>.example.md` for a schema without a lifecycle (`SOKF_FORMAT_258`,
+/// `SOKF_FORMAT_259`).
+pub fn example_name(name: &str, states: &[&str]) -> String {
+    if states.is_empty() {
+        format!("{name}{EXAMPLE_SUFFIX}")
+    } else {
+        format!("{name}.{}{EXAMPLE_SUFFIX}", states.join("-"))
+    }
+}
+
+/// `example_path` returns the path of the example of the Schema document at
+/// `schema` at `states`, as `example_name` names it, beside the schema. It
+/// returns `None` for a path whose name doesn't end in `.schema.md`.
+pub fn example_path(schema: &RepoPath, states: &[&str]) -> Option<RepoPath> {
+    let name = schema_name(schema)?;
+    schema.parent()?.join(&example_name(name, states))
+}
+
+/// `schema_of_example` returns the path of the Schema document that the
+/// example at `path` belongs to: the file `<name>.schema.md` beside it,
+/// where `<name>` is the part of the example's name before its first dot
+/// (`SOKF_FORMAT_260`). It returns `None` for a path whose name doesn't end
+/// in `.example.md`.
+// sokf-implements: SOKF_FORMAT_260
+pub fn schema_of_example(path: &RepoPath) -> Option<RepoPath> {
+    let name = path.file_name();
+    name.strip_suffix(EXAMPLE_SUFFIX)?;
+    let schema = name.split_once('.').map_or(name, |(first, _)| first);
+    path.parent()?.join(&format!("{schema}{SCHEMA_SUFFIX}"))
+}
+
+/// `is_example` returns whether `path` is an example by its name and its
+/// place: a file directly in `schemas/` of one of `roots` whose name ends
+/// in `.example.md`. It needs no walk, so it also answers for a removed
+/// file.
+pub fn is_example(path: &RepoPath, roots: &[RepoPath]) -> bool {
+    Tree::classify(path, roots).1 == FileKind::Example
 }
 
 /// `innermost` returns the index of the innermost root that contains
@@ -222,8 +299,40 @@ mod tests {
             ),
             ("/knowledge/index.md", Some(0), FileKind::Index),
             ("/knowledge/schemas/index.md", Some(0), FileKind::Index),
-            ("/knowledge/schemas/issue.md", Some(0), FileKind::Schema),
-            ("/knowledge/schemas/sub/x.md", Some(0), FileKind::Document),
+            (
+                "/knowledge/schemas/issue.schema.md",
+                Some(0),
+                FileKind::Schema,
+            ),
+            (
+                "/knowledge/schemas/issue.open-bug.example.md",
+                Some(0),
+                FileKind::Example,
+            ),
+            (
+                "/knowledge/schemas/architecture.example.md",
+                Some(0),
+                FileKind::Example,
+            ),
+            // A schema under its name of SOKF 0.7 is neither a schema nor a
+            // document, and the build reports it.
+            ("/knowledge/schemas/issue.md", Some(0), FileKind::Candidate),
+            ("/knowledge/schemas/issue.png", Some(0), FileKind::Candidate),
+            // No file under a subdirectory of `schemas/` is a document, an
+            // example, or a schema, but each directory has its index.
+            ("/knowledge/schemas/sub/x.md", Some(0), FileKind::Candidate),
+            (
+                "/knowledge/schemas/sub/x.example.md",
+                Some(0),
+                FileKind::Candidate,
+            ),
+            (
+                "/knowledge/schemas/sub/x.schema.md",
+                Some(0),
+                FileKind::Candidate,
+            ),
+            ("/knowledge/schemas/sub/index.md", Some(0), FileKind::Index),
+            ("/knowledge/x.schema.md", Some(0), FileKind::Document),
             ("/knowledge/a.md", Some(0), FileKind::Document),
             ("/knowledge/a.txt", Some(0), FileKind::Candidate),
             ("/docs/a.md", Some(1), FileKind::Document),
@@ -233,6 +342,27 @@ mod tests {
         for (path, root, kind) in cases {
             assert_eq!(Tree::classify(&p(path), &roots), (root, kind), "{path}");
         }
+    }
+
+    // sokf-tests: FORMAT-6_AC-2
+    // sokf-tests: SOKF_FORMAT_260
+    #[test]
+    fn an_example_belongs_to_the_schema_before_its_first_dot() {
+        let schema = |s: &str| schema_of_example(&p(s)).map(|r| r.to_string());
+        assert_eq!(
+            schema("/k/schemas/issue.open-bug.example.md").as_deref(),
+            Some("/k/schemas/issue.schema.md")
+        );
+        assert_eq!(
+            schema("/k/schemas/architecture.example.md").as_deref(),
+            Some("/k/schemas/architecture.schema.md")
+        );
+        assert_eq!(schema("/k/schemas/issue.schema.md"), None);
+        assert_eq!(schema_name(&p("/k/schemas/issue.schema.md")), Some("issue"));
+        assert_eq!(schema_name(&p("/k/schemas/issue.md")), None);
+        let roots = vec![p("/k")];
+        assert!(is_example(&p("/k/schemas/issue.open.example.md"), &roots));
+        assert!(!is_example(&p("/k/notes/issue.open.example.md"), &roots));
     }
 
     #[test]

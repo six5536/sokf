@@ -1,10 +1,10 @@
 ---
 type: Grammar
 id: sokf-extension
-title: 'SOKF schema extension: usage guide'
+title: "SOKF schema extension: usage guide"
 description: What SOKF adds to the tramlines-md grammar, section by section, with a reference at the end.
 resource: /sokf-spec/sokf.tramlines.yaml
-version: "0.7"
+version: "0.9"
 ---
 
 # SOKF schema extension: usage guide
@@ -17,7 +17,7 @@ Markdown format on the tramlines core grammar. SOKF adds to that grammar in
 `sokf.tramlines.yaml`, the file that this guide describes. The [tramlines specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-spec.md)
 explains shapes, formats, lifecycles, and examples, and the
 [tramlines-md specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-md-spec.md) explains
-sections, blocks, keys, and scaffolds. This guide covers only what SOKF adds.
+sections, blocks, keys, complete examples, guidance, and the skeleton of a new document. This guide covers only what SOKF adds.
 The [schema specification][sokf:sokf-schema-spec] defines when a schema is
 required and what it governs, and the
 [validation specification][sokf:sokf-validation-spec] defines how a
@@ -43,8 +43,9 @@ Where this guide and the grammar differ, the grammar governs.
 definition of the grammar as it is. The extension adds the following:
 
 - `schema-document`, the schema for Schema documents. A Schema document is
-  any `.md` file in `schemas/` at the root of a knowledge store, other than
-  `index.md` ([format specification][sokf:sokf-format-spec] §2). The
+  a file in `schemas/` at the root of a knowledge store whose name ends in
+  `.schema.md` ([format specification][sokf:sokf-format-spec] §2), and
+  `schema-document` governs it up to the line that closes its fence. The
   validator checks the fenced block of a Schema document against the grammar
   and this extension together.
 - The keys `additional-files` and `asset-files`, which declare what a schema
@@ -56,10 +57,11 @@ definition of the grammar as it is. The extension adds the following:
 - The reference types `store` and `ref` (§4).
 
 SOKF uses the markers of tramlines, the schema language that SOKF extends,
-in the namespace `sokf`: `sokf:only`,
-`sokf:guidance`, and `sokf:optional`, the include block `sokf:include`, the
-definition block `sokf:links`, and labels with the scheme `sokf:`
-([format specification][sokf:sokf-format-spec] §8, §9). The schema language
+in the namespace `sokf`: the include block `sokf:include`, the definition
+block `sokf:links`, and labels with the scheme `sokf:`
+([format specification][sokf:sokf-format-spec] §8, §9). The validator also
+reports each `sokf:only`, `sokf:guidance`, or `sokf:optional` marker that a
+document keeps from the scaffold of an earlier tool. The schema language
 is the tramlines core grammar and the tramlines-md grammar, extended by this
 file, and `sokf info grammar` prints all three.
 
@@ -83,9 +85,13 @@ a document: it has no `id`, no `links`, and no lifecycle.
 
 ## <a id="3"></a>3. Writing a Schema document
 
-A schema is the body of a document of type `Schema`: a single YAML fence.
+A schema is the body of a document of type `Schema`: a single YAML fence at the top of the body, which the schema's guidance can follow in Markdown. The document lies in `schemas/` at the root of the store, under a name that ends in `.schema.md`, such as `decision.schema.md` for the type `Decision` below. `schema-document` checks it only up to the line that closes the fence, so the guidance after the fence can hold headings, lists, and any other Markdown that a writer of a document of the type needs.
 
-`````markdown
+The schema's examples lie beside it, one complete document for each combination of the schema's states, each named after the schema and its states, such as `decision.example.md` for a schema without a lifecycle, or `issue.open-bug.example.md` for an issue that is open and is a bug. An example describes another project, so it is no document of the store: no index lists it, no label, include, or marker reaches its id or its keys, and no sequence number counts it. A link or an include by its path still reaches its file. The validator checks each example against the schema at the states in its frontmatter, with the checks that read the repository turned off, and reports a combination of states that has no example ([schema specification][sokf:sokf-schema-spec] §5). A finding on a document then quotes the line of an example that its rule took, so the examples are where a schema shows its writer what each rule accepts.
+
+A schema's rules carry no example and no guidance of their own. Everything that a writer needs to know beyond the rules goes into the guidance after the fence, with a heading for each section of the schema, in the order and at the level of the sections, where `${title}` stands for a heading that the title gives. The text before the first heading speaks of the document as a whole and of its frontmatter. A schema can have no guidance at all, and the validator checks the headings only where it has some.
+
+````markdown
 ---
 type: Schema
 id: schema-decision
@@ -93,9 +99,8 @@ title: Decision Schema
 description: One architectural decision, with its context, its choice, and its consequences.
 ---
 
-````yaml
+```yaml
 line-limit: 120
-guidance: Each document records one decision, because a reader cites and supersedes each decision on its own.
 
 frontmatter:
   type:
@@ -110,12 +115,21 @@ sections:
     blocks:
       - kind: prose
         max: { soft: 2, when-at-limit: "Put the history of the choice in a document of its own." }
-        example: Two binaries doubled the release surface and users installed the wrong one.
+```
+
+Each document records one decision, because a reader cites and supersedes each decision on its own.
+
+# ${title}
+
+The title names the choice, not the problem that led to it.
+
+## Context
+
+The context states the forces that made the choice necessary, as they stood when it was made.
 ````
-`````
 
 - The frontmatter `description` of the Schema document tells its reader
-  what the schema is for. The `guidance` of the schema is written for the
+  what the schema is for. The guidance after the fence is written for the
   person who writes a document.
 - SOKF reserves its core keys (`type`, `id`, `title`, `description`,
   `tags`, `resource`, `status`, `sources`, `links`, `verified`), and the
@@ -125,22 +139,22 @@ sections:
   require it or to narrow its value.
 - SOKF adds two frontmatter formats: `repo-path`, a `/`-rooted path to a
   file in the repository, and `document-id`, the id of a document in the
-  knowledge store. A scaffold contains placeholders in place of a real file or
-  document, so the validator checks neither format in a scaffold.
+  knowledge store. An example names the files and the documents of another
+  project, so the validator checks neither format in an example.
 - A tool that creates a document writes `type`, `id`, and `title` first. The
   `type` is the const. The `id` is the id template with its sequence number
   set to one, or `TYPE-example` when there is no template, where `TYPE` is
   the type as a slug. The `title` is the words of the slug in the id, which
-  the tool makes into a title. The tool writes the edges of
-  §6 last. For a real new document, it fills in the next sequence number
-  ([schema specification][sokf:sokf-schema-spec] §8).
+  the tool makes into a title. The tool writes an empty `links` last, where
+  a rule of §6 requires a link. For a real new document, it fills in the next
+  sequence number ([schema specification][sokf:sokf-schema-spec] §8).
 
 For the slug `retry-logic`, a tool that creates a document derives the
-following scaffold from an Issue schema with the lifecycle of §7 and prints
-it. The SOKF keys come first, and the `sokf:guidance` and `sokf:only`
-markers appear where the schema places them:
+following skeleton from an Issue schema with the lifecycle of §7, and names
+the example to follow, `issue.open-bug.example.md`. The skeleton holds the
+SOKF keys, the states, and the headings that the schema prescribes at those
+states, and no text of its own for the writer to replace:
 
-<!-- prettier-ignore -->
 ```markdown
 ---
 type: Issue
@@ -150,16 +164,9 @@ state: open
 kind: bug
 ---
 
-<!-- sokf:guidance The issue describes one bug or one feature, and what closed it. -->
-
 # Retry logic
 
-The index writer drops the entry of a moved file.
-
-<!-- sokf:only kind=bug -->
 ## Reproduction
-
-1. Move a document with `--fix`.
 ```
 
 ## <a id="4"></a>4. Key scopes and citations
@@ -205,10 +212,10 @@ fragment included.
 SOKF adds two built-in types, which are reserved in the same way as the
 built-in types of tramlines:
 
-| Type    | Matches                                                              |
-| ------- | -------------------------------------------------------------------- |
+| Type    | Matches                                                                                                                    |
+| ------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `store` | the store prefix of a reference, `name:` or `scope/name:`, or no prefix ([format specification][sokf:sokf-format-spec] §8) |
-| `ref`   | any target of a `sokf:` label: an optional store prefix followed by an id with an optional fragment, or a bare fragment |
+| `ref`   | any target of a `sokf:` label: an optional store prefix followed by an id with an optional fragment, or a bare fragment    |
 
 To match a reference, use the reference types, as in `[${}][sokf:${:ref}]`,
 or `sokf:${:store}contract-${:slug}` for a link to a contract, instead of a
@@ -227,7 +234,6 @@ take a `source-pattern`:
 ```yaml
 - kind: include
   source-pattern: '^/crates/.*\.rs#' # a region of a Rust file
-  example: /crates/lib/sokf-core/src/check/mod.rs#check
 ```
 
 When the target of an image or an include is the id of a sidecar,
@@ -248,7 +254,6 @@ links:
     max: { hard: 1, when-at-limit: "Link each further architecture with `relates-to`." }
   - rel: implements
     to-type: [Contract, Plan]
-    guidance: The contract or plan this subsystem exists to deliver.
   - rel: relates-to
     min: 0
 ```
@@ -262,11 +267,12 @@ condition, as a section's is: a map of dimensions to states, or a list of such m
 which admits a document that any one of them admits. A link whose `rel`
 matches no entry is an error, unless the schema declares `links-open: true`.
 An edge counts only if it resolves, and, where the entry names a `to-type`,
-only if it resolves to a document of that type. A tool that creates a
-document writes one edge for each entry into the scaffold, including those
-with `min: 0` but not those that a hard `max` of 0 bans, so that the author
-sees every edge they can add. The target of each edge is a placeholder id, which the validator reports until the
-author replaces it with the id of a real document.
+only if it resolves to a document of that type. The edges of an example
+name the documents of another project, so in an example every edge counts.
+A tool that creates a document writes no edge, and leaves `links` empty
+where an entry requires one, so that the validator reports the edge as
+missing until the author writes it. The example shows the author the edges
+to write.
 
 A unit rule can declare `to-type`, with the same values, for the links in
 the body. Each `sokf:` link in a paragraph, an item, or a row that the
@@ -276,7 +282,6 @@ the validator reports each link that doesn't as an error at its line:
 ```yaml
 - pattern: '^Contracts: \[[A-Z]+\]\[sokf:[^\]]+\](, \[[A-Z]+\]\[sokf:[^\]]+\])*\.$'
   to-type: Contract
-  example: 'Contracts: [CLI][sokf:contract-cli].'
 ```
 
 A link with a fragment, such as `[CLI-6][sokf:contract-cli#cli-6]` or
@@ -399,21 +404,18 @@ the type of the schema whose glob matches the asset. Under the following schema,
 `/knowledge/media/flowers.png` has `type: Image`, and every document of type
 `Image` is a sidecar.
 
-````yaml
+```yaml
 line-limit: 40
 frontmatter:
   type:
     const: Image
-  resource:
-    example: /knowledge/media/flowers.png
+  resource: {}
 asset-files: ["/knowledge/media/**/*.png", "/knowledge/media/**/*.jpg"]
 preamble:
-  guidance: The sidecar has a caption for the picture.
   blocks:
     - kind: prose
       max: { soft: 1, when-at-limit: "Put more about the picture in a document that links it." }
-      example: Wild flowers on the ridge, June.
-````
+```
 
 - A sidecar requires `resource`, the path of its asset. `--fix`
   rewrites it after a `git mv` of the two files.
@@ -423,8 +425,8 @@ preamble:
 - A glob cannot match a reserved file, a file under `schemas/`, a `.md`
   file, or an additional file, and no file can match the globs of two
   schemas.
-- A scaffold or an example has no real asset beside it, so the
-  validator does not check that its `resource` exists.
+- An example has no real asset beside it, so the validator does not
+  check that its `resource` exists.
 - The schema defines the body of a sidecar. `blocks: []` under `preamble`
   makes a sidecar consist of frontmatter only.
 
@@ -446,10 +448,11 @@ An image reference with no `links` entry counts as a
 
 ## <a id="9"></a>9. Workflow
 
-Write the schema first, and revise it until both the schema and the
-scaffold derived from it pass the validator. A tool that creates a document
-prints the scaffold, and sokf is one such tool: its [README](/README.md)
-lists its commands. Then set the rules of the schema to `severity: warn`
+Write the schema and an example for each combination of its states first,
+and revise them until the schema and its examples pass the validator. A
+tool that creates a document writes its skeleton and names the example to
+follow, and sokf is one such tool: its [README](/README.md) lists its
+commands. Then set the rules of the schema to `severity: warn`
 and make the store conform to the schema. The warnings let the store's
 existing documents pass the validator while you bring them into line. After
 the store conforms, remove `severity: warn`, so that a failure is an error
@@ -459,8 +462,11 @@ again.
 
 - Do not repeat the core frontmatter keys in a schema, because the validator
   checks them in every document (§3).
-- Do not copy the `sokf:only` markers of a scaffold into a document, and do not
-  leave the `sokf:guidance` lines of a scaffold in a document.
+- Do not put an `example` or a `guidance` on a rule of a schema: the
+  grammar has neither, and the examples and the guidance live in files and
+  text of their own (§3).
+- Do not leave in a document a `sokf:only` marker or a `sokf:guidance` line
+  that the scaffold of an earlier tool wrote.
 
 ## <a id="11"></a>11. Reference
 
@@ -470,16 +476,16 @@ print.
 
 ### Schema
 
-| Key                | Type                 | Meaning                                                          |
-| ------------------ | -------------------- | ---------------------------------------------------------------- |
-| `additional-files` | string or list       | `/`-rooted globs that select additional files, in place of a `type` const (§2). |
-| `asset-files`      | string or list       | `/`-rooted globs inside the knowledge store that select assets (§8). |
-| `root`             | string               | The directory under which dimensions with `path: true` lay out documents (§7). |
-| `links`            | list of _link_       | The edges that are required and allowed (§6).                    |
-| `links-open`       | boolean              | Allows any `rel` (§6).                                           |
-| `cited-by`         | list of _citation_   | What has to cite the documents or keys of this type (§6.1).      |
-| `markers`          | list of strings      | The relationships of the markers that can cite this type (§6.1). |
-| `archived`         | boolean              | Archives every document of the type. Allowed only when the schema has no lifecycle (§7). |
+| Key                | Type               | Meaning                                                                                  |
+| ------------------ | ------------------ | ---------------------------------------------------------------------------------------- |
+| `additional-files` | string or list     | `/`-rooted globs that select additional files, in place of a `type` const (§2).          |
+| `asset-files`      | string or list     | `/`-rooted globs inside the knowledge store that select assets (§8).                     |
+| `root`             | string             | The directory under which dimensions with `path: true` lay out documents (§7).           |
+| `links`            | list of _link_     | The edges that are required and allowed (§6).                                            |
+| `links-open`       | boolean            | Allows any `rel` (§6).                                                                   |
+| `cited-by`         | list of _citation_ | What has to cite the documents or keys of this type (§6.1).                              |
+| `markers`          | list of strings    | The relationships of the markers that can cite this type (§6.1).                         |
+| `archived`         | boolean            | Archives every document of the type. Allowed only when the schema has no lifecycle (§7). |
 
 ### Values SOKF adds
 
@@ -495,8 +501,7 @@ print.
 
 ### Link
 
-`rel` (required), `guidance`, `to-type`, `min`, `max`, `only`,
-`severity`.
+`rel` (required), `to-type`, `min`, `max`, `only`, `severity`.
 
 ### Citation
 

@@ -30,7 +30,7 @@ fn a_change_dirties_its_readers_and_no_other_document() {
     // The requirement schema takes `requirement-ears` from the repository
     // layer, rather than from its own formats, so that a change of that
     // layer reaches it.
-    let rel = "knowledge/schemas/requirement.md";
+    let rel = "knowledge/schemas/requirement.schema.md";
     let schema = tree.read(rel);
     let own = schema
         .find("\ntypes:\n")
@@ -119,7 +119,7 @@ fn a_change_dirties_its_readers_and_no_other_document() {
 
     // A schema edit dirties the schema and the documents of its type, and
     // no other document.
-    let rel = "knowledge/schemas/decision.md";
+    let rel = "knowledge/schemas/decision.schema.md";
     let text = tree.read(rel);
     edit(&tree, rel, &text.replacen("hard: 8", "hard: 1", 1));
     let (dirty, full, findings, _) = run(&tree);
@@ -128,7 +128,7 @@ fn a_change_dirties_its_readers_and_no_other_document() {
         dirty,
         set(&[
             "/knowledge/decisions/decision-single-binary.md",
-            "/knowledge/schemas/decision.md"
+            "/knowledge/schemas/decision.schema.md"
         ])
     );
     assert!(
@@ -167,11 +167,11 @@ fn a_change_dirties_its_readers_and_no_other_document() {
         dirty,
         set(&[
             "/knowledge/req-cli.md",
-            "/knowledge/schemas/decision.md",
-            "/knowledge/schemas/issue.md",
-            "/knowledge/schemas/overview.md",
-            "/knowledge/schemas/readme.md",
-            "/knowledge/schemas/requirement.md",
+            "/knowledge/schemas/decision.schema.md",
+            "/knowledge/schemas/issue.schema.md",
+            "/knowledge/schemas/overview.schema.md",
+            "/knowledge/schemas/readme.schema.md",
+            "/knowledge/schemas/requirement.schema.md",
         ])
     );
     assert_eq!(findings, cold(&tree));
@@ -244,7 +244,7 @@ fn an_additional_file_is_checked_when_it_or_its_glob_changes() {
     // When the glob no longer matches the readme, no schema governs it, so
     // the run no longer checks it and drops its stored output. When the
     // glob is restored, the run checks the readme again.
-    let schema = "knowledge/schemas/readme.md";
+    let schema = "knowledge/schemas/readme.schema.md";
     let yaml = tree.read(schema);
     edit(
         &tree,
@@ -341,9 +341,25 @@ fn a_store_rename_dirties_the_documents_that_name_the_store() {
     // the first store.
     let tree = TempTree::fixture("clean");
     tree.add_other_store();
-    tree.write(
-        "other/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\ntitle: Note Schema\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nlinks:\n  - rel: references\n    min: 0\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        repeat: true\n        example: Milk, bread, and the good coffee.\n````\n",
+    tree.write_schema(
+        "other/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\ntitle: Note Schema\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nlinks:\n  - rel: references\n    min: 0\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        repeat: true\n````\n",
+        &[(
+            "",
+            r"---
+type: Note
+id: note-example
+title: Note example
+links:
+  - rel: references
+    to: target-id
+---
+
+# Note
+
+Milk, bread, and the good coffee.
+",
+        )],
     );
     tree.write(
         "other/note.md",
@@ -396,7 +412,7 @@ fn a_schema_that_changes_its_type_dirties_both_types() {
     // When the decision schema declares another type, the decision loses
     // its schema. The decision and the schema are dirty, and no other
     // document is dirty.
-    let rel = "knowledge/schemas/decision.md";
+    let rel = "knowledge/schemas/decision.schema.md";
     let text = tree.read(rel);
     edit(
         &tree,
@@ -409,7 +425,7 @@ fn a_schema_that_changes_its_type_dirties_both_types() {
         dirty,
         set(&[
             "/knowledge/decisions/decision-single-binary.md",
-            "/knowledge/schemas/decision.md"
+            "/knowledge/schemas/decision.schema.md"
         ])
     );
     assert!(

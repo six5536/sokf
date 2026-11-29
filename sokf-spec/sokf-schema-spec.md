@@ -2,8 +2,8 @@
 type: SokfSchemaSpecification
 id: sokf-schema-spec
 title: "SOKF: Schema specification"
-description: "This specification defines the schemas of a knowledge store: what a schema governs, and its rules, scaffolds, lifecycles, and templates."
-version: "0.7"
+description: "This specification defines the schemas of a knowledge store: what a schema governs, and its rules, examples, lifecycles, and templates."
+version: "0.8"
 status: draft
 ---
 
@@ -11,14 +11,14 @@ status: draft
 
 This specification defines the schemas of the Superdev Open Knowledge Format (SOKF): how a schema constrains the documents of a knowledge store.
 
-SOKF stores knowledge as Markdown documents in a knowledge store. A schema states the rules for the documents of one type. The validator checks each document against the schema of its type, and a tool derives from the schema the scaffold that a new document starts from.
+SOKF stores knowledge as Markdown documents in a knowledge store. A schema states the rules for the documents of one type. The validator checks each document against the schema of its type, and a tool derives from the schema the skeleton that a new document starts from.
 
 - [About this specification](#about-this-specification)
 - [1. Terminology](#1-terminology)
 - [2. Schema documents](#2-schema-documents)
 - [3. What a schema governs](#3-what-a-schema-governs)
 - [4. Rules](#4-rules)
-- [5. Scaffolds](#5-scaffolds)
+- [5. New documents and examples](#5-new-documents-and-examples)
 - [6. Lifecycle](#6-lifecycle)
 - [7. Templates](#7-templates)
 - [8. Id templates](#8-id-templates)
@@ -37,13 +37,17 @@ This specification uses the terms of the [format specification][sokf:sokf-format
 - <a id="placeholder"></a>`placeholder`: The part of a template, `${name:type}`, that matches any value of its type (§7).
 - <a id="lifecycle"></a>`lifecycle`: The ordered dimensions of state that the documents of a type move through (§6).
 - <a id="dimension"></a>`dimension`: An ordered list of states, stored in one frontmatter key (§6).
-- <a id="scaffold"></a>`scaffold`: The starting document that a validator derives from a schema for one combination of the states of the schema (§5).
+- <a id="example"></a>`example`: A whole document of a schema's type at one combination of the states of the schema, which lies beside the schema (§2, §5).
+- <a id="skeleton"></a>`skeleton`: The new document that a tool derives from a schema for one combination of the states of the schema, which holds only what is true of the document (§5).
 
 ## 2. Schema documents
 
-A schema states the structural rules for the documents of one type, or for a set of additional files.
+A schema states the structural rules for the documents of one type, or for a set of additional files. Its Schema document holds the schema in one YAML fence at the top of the body, and after the fence the schema's guidance: Markdown written for the writer of a document of the type, whose headings follow the sections that the schema declares. Guidance in one place reads as advice on the whole document, where a text on each rule reads as a list of separate rules. The `schema-document` schema of the [SOKF schema extension][sokf:sokf-extension] governs only the frontmatter and the fence, because the guidance belongs to the schema's own sections and not to the shape of a Schema document, and the validator checks the guidance against those sections where a schema has any (§5).
 
-- <a id="sokf_schema_1"></a>SOKF_SCHEMA_1 [ubiquitous]: the Schema document SHALL contain its schema as a single fenced YAML block, whose fence the scaffold of a Schema document writes with at least four backticks.
+The examples of a schema lie beside its Schema document in `schemas/`, one for each combination of its states ([format specification][sokf:sokf-format-spec] §2). Each is a whole document of the type at those states, written about another project, so it shows a writer the whole of a document while its links, its includes, and its keys break nothing in the store. The validator checks each example against the schema (§5).
+
+- <a id="sokf_schema_1"></a>SOKF_SCHEMA_1 [ubiquitous]: the Schema document SHALL contain its schema as a single fenced YAML block before any other block of its body.
+- <a id="sokf_schema_111"></a>SOKF_SCHEMA_111 [ubiquitous]: the validator SHALL read the body of a Schema document after the line that closes its fence as the schema's guidance.
 - <a id="sokf_schema_2"></a>SOKF_SCHEMA_2 [ubiquitous]: the schema SHALL parse as YAML 1.2 with the core schema, and use no anchors, aliases, or tags.
 
 ## 3. What a schema governs
@@ -62,7 +66,7 @@ An asset and its sidecar lie within the knowledge store of their schema (SOKF_SC
 
 - <a id="sokf_schema_3"></a>SOKF_SCHEMA_3 [ubiquitous]: the schema SHALL say what it governs in exactly one of the three ways.
 - <a id="sokf_schema_4"></a>SOKF_SCHEMA_4 [ubiquitous]: the schema SHALL declare `additional-files` on its own, without `type`, `asset-files`, or `lifecycle`.
-- <a id="sokf_schema_5"></a>SOKF_SCHEMA_5 [ubiquitous]: the schema SHALL declare `additional-files` globs that are `/`-rooted and match no document and no index in a knowledge store.
+- <a id="sokf_schema_5"></a>SOKF_SCHEMA_5 [ubiquitous]: the schema SHALL declare `additional-files` globs that are `/`-rooted and match no document, no index, and no file under `schemas/` in a knowledge store.
 - <a id="sokf_schema_6"></a>SOKF_SCHEMA_6 [ubiquitous]: the additional file SHALL match the glob of exactly one schema.
 - <a id="sokf_schema_7"></a>SOKF_SCHEMA_7 [ubiquitous]: the schema SHALL declare `asset-files` globs that match no reserved file, no file under `schemas/`, no `.md` file, and no additional file.
 - <a id="sokf_schema_8"></a>SOKF_SCHEMA_8 [ubiquitous]: the schema SHALL declare `asset-files` globs that are `/`-rooted and lie within its knowledge store.
@@ -78,7 +82,7 @@ A schema is strict: it requires everything it declares and allows nothing else. 
 
 - <a id="sokf_schema_13"></a>SOKF_SCHEMA_13 [ubiquitous]: the knowledge store SHALL contain or inherit exactly one schema for each type in use, other than `Schema`.
 - <a id="sokf_schema_14"></a>SOKF_SCHEMA_14 [ubiquitous]: the document SHALL conform to the schema of its type.
-- <a id="sokf_schema_15"></a>SOKF_SCHEMA_15 [ubiquitous]: the Schema document SHALL conform to the `schema-document` schema of the [SOKF schema extension][sokf:sokf-extension].
+- <a id="sokf_schema_15"></a>SOKF_SCHEMA_15 [ubiquitous]: the Schema document SHALL conform, up to the line that closes its fence, to the `schema-document` schema of the [SOKF schema extension][sokf:sokf-extension].
 - <a id="sokf_schema_16"></a>SOKF_SCHEMA_16 [ubiquitous]: the additional file SHALL conform to the schema whose glob matches it.
 - <a id="sokf_schema_17"></a>SOKF_SCHEMA_17 [ubiquitous]: the document SHALL receive every citation that the `cited-by` entries of its schema require.
 - <a id="sokf_schema_33"></a>SOKF_SCHEMA_33 [ubiquitous]: the document SHALL have, for each `links` entry of its schema, at least `min` and at most the count of a hard `max` links with that `rel` to a type in `to-type`.
@@ -113,7 +117,7 @@ A `links` entry requires at least one link unless it declares `min`, and allows 
 
 A rule uses `unique` to set the scope in which each key it captures is unique: its document (the default), its knowledge store (`knowledge`), or the whole repository (`repository`). The manifest of a store can narrow the repository to the store for every key of the store ([format specification][sokf:sokf-format-spec] §8.5).
 
-A store inherits schemas from the store that its manifest names in `extends` ([format specification][sokf:sokf-format-spec] §2), so that many stores share one set of schemas and each store states only where it differs. The schema of a type in a store is the store's own schema of the type, in its `schemas/`, and, where the store has none, the schema of the type that the named store has or inherits in turn. A store changes an inherited schema only by holding a whole schema of the same type, which replaces it. A schema that governs additional files isn't inherited, because its globs name the files of the repository that it governs, and a copy in each store would govern each file twice (SOKF_SCHEMA_6). A schema states its `root` and its `asset-files` globs as paths of the repository, so a path of an inherited schema that lies under the root of the store that holds the schema stands for the same place under the root of the inheriting store: a `root` of `/knowledge/contracts` in the store at `/knowledge` is `/packs/login/contracts` in a store at `/packs/login` that inherits it.
+A store inherits schemas from the store that its manifest names in `extends` ([format specification][sokf:sokf-format-spec] §2), so that many stores share one set of schemas and each store states only where it differs. The schema of a type in a store is the store's own schema of the type, in its `schemas/`, and, where the store has none, the schema of the type that the named store has or inherits in turn. A store changes an inherited schema only by holding a whole schema of the same type, which replaces it. A schema that governs additional files isn't inherited, because its globs name the files of the repository that it governs, and a copy in each store would govern each file twice (SOKF_SCHEMA_6). A schema states its `root` and its `asset-files` globs as paths of the repository, so a path of an inherited schema that lies under the root of the store that holds the schema stands for the same place under the root of the inheriting store: a `root` of `/knowledge/contracts` in the store at `/knowledge` is `/packs/login/contracts` in a store at `/packs/login` that inherits it. The examples of an inherited schema are the ones beside it in the store that holds it, and a store that holds a schema of its own for the type replaces the examples together with the schema.
 
 - <a id="sokf_schema_96"></a>SOKF_SCHEMA_96 [optional]: WHERE the manifest of a store names a store in `extends`, the validator SHALL check each document of a type of which the store holds no schema against the schema of that type that the named store holds or inherits.
 - <a id="sokf_schema_97"></a>SOKF_SCHEMA_97 [ubiquitous]: the validator SHALL check each document against the schema of its type that its own store holds, wherever the store also inherits a schema of the type.
@@ -124,40 +128,27 @@ When an include block refers to a sidecar, a `source-pattern` matches the path o
 
 The validator checks every document against the core frontmatter keys of the format specification, whether or not its schema declares them. A schema declares a core key only to require it or to narrow its value, and declares `id` only with a `template` or a `const`.
 
-## 5. Scaffolds
+## 5. New documents and examples
 
-A tool creates a new document of a type from the skeleton of its schema, not from a scaffold or from the complete documents in `examples`. The skeleton holds only what is true of the new document: the values that the tool derives, such as its id, its title, its type, and its states, the headings and the fixed texts that the schema prescribes, and each required frontmatter key with no value where nothing gives one, and no example, no guidance, no marker, and no optional part. The tool gives the writer the text that the scaffold writes for each part as the part's example, beside its guidance. The validator derives one scaffold for each combination of the states of the schema. The text of a scaffold comes only from the fixed texts and the `example` values of the rules, and from the `examples` of the sections that repeat.
+A tool creates a new document of a type from the skeleton of its schema. The skeleton holds only what is true of the new document: the values that the tool derives, such as its id, its title, its type, and its states, the headings and the fixed texts that the schema prescribes, and each required frontmatter key with no value where nothing gives one, and no example, no guidance, no marker, and no optional part. The tool points the writer to the schema's guidance and to the example for the new document's states (§2), because a writer learns a type from a whole document. The [tramlines-md specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-md-spec.md#9-examples-and-the-skeleton) states how a tool derives a skeleton, when it refuses one, and how the check of a new document reports a required frontmatter key with no value as missing (TLMD_277, TLMD_300 to TLMD_311, TLMD_322 to TLMD_324, and TL_143).
 
-The [tramlines-md specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-md-spec.md#9-scaffolds) states how the validator derives a scaffold, writes its markers, and checks it and each example against the schema (TLMD_114 to TLMD_124, TLMD_164, TLMD_176 to TLMD_191, TLMD_205 to TLMD_208, TLMD_216, TL_64, TL_66, TL_69, TL_126, TL_127, and TL_129), and how a tool derives a skeleton, gives each part's example, and reports a required frontmatter key with no value as missing (TLMD_300 to TLMD_311, and TL_143). It also states that a governed document keeps no `only` or `guidance` marker (TLMD_10 and TLMD_158), pairs each `optional` marker (TLMD_12), and draws a warning for an `optional` region (TLMD_11). SOKF spells the markers `sokf:only`, `sokf:guidance`, and `sokf:optional`.
+Each combination of the states of a schema has one example, a whole document of the type at those states. The validator checks each example as a document of the type at the states in its frontmatter, and reports a combination that no example has on the schema. A finding on a text of a document that breaks its rule then shows the line that the rule took in an example that passes, so a writer sees the rule at work in a whole document, as the [tramlines specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-spec.md#7-examples-and-guidance) states (TL_144 to TL_151). An example describes another project, so the checks that read the repository don't apply to it: that a sidecar has an asset, that a sidecar has the type of the schema that governs its asset, that `resource` exists, that links and includes resolve, and that `repo-path` and `document-id` values refer to existing files and documents. A fix writes the anchors of an example's keys, and nothing else of it.
 
-A `sokf:guidance` line is an HTML comment in the body and a YAML comment in the frontmatter.
+A schema needs no guidance. Where it has some, the validator checks that each heading of the guidance names a section of the schema, once, in the order of the sections and at the section's level, and that each section has a heading, as the tramlines-md specification states (TLMD_313 to TLMD_319). The guidance follows the sections so that a writer finds the advice on a part where the example shows the part.
 
-The guidance that a tool gives the writer of each part, as a guidance line of a scaffold does, can also hold the validator's own texts, in the language of the schema. Before the schema's guidance for `description`, it holds the rule for writing a description ([format specification][sokf:sokf-format-spec] §3.1). Before each `when-at-limit`, it holds the words that state the limit, such as "At most 3 items. Never leave out or merge content to stay within the count. When at the limit:". Where the validator has no such text in the language of the schema, the line holds the limit in the syntax of the schema, as the tramlines-md specification states (TLMD_231 and TLMD_232).
+A document that an earlier tool started from a scaffold, the starting document that it derived from the examples of each rule, can still hold the scaffold's markers. The tramlines-md specification states that a governed document keeps no `only` or `guidance` marker (TLMD_10 and TLMD_158), pairs each `optional` marker (TLMD_12), and draws a warning for an `optional` region (TLMD_11). SOKF spells the markers `sokf:only`, `sokf:guidance`, and `sokf:optional`, and a `sokf:guidance` line is an HTML comment in the body and a YAML comment in the frontmatter.
 
 - <a id="sokf_schema_101"></a>SOKF_SCHEMA_101 [ubiquitous]: the validator SHALL take the language of a schema from its `language`, else from the `primary-language` of the store that holds the schema, else as `en`.
-- <a id="sokf_schema_102"></a>SOKF_SCHEMA_102 [unwanted]: IF the validator has no text of its own in the language of a schema, THEN the validator SHALL write no text of its own in another language into a scaffold of the schema.
 
-A schema can declare in `labels` both keys of the attribution labels, `human` and `agent` ([format specification][sokf:sokf-format-spec] §3.2), and no other key. The validator gives each label its own words for the label in the language of the schema, both when it checks a document and when it writes a scaffold, and the key is the label's words where it has none, as the tramlines-md specification states (TLMD_252 and TLMD_253). A scaffold labels each unit that carries a label `[agent]`, because an agent writes a new document.
+A schema can declare in `labels` both keys of the attribution labels, `human` and `agent` ([format specification][sokf:sokf-format-spec] §3.2), and no other key. The validator gives each label its own words for the label in the language of the schema, both when it checks a document and when it writes a skeleton, and the key is the label's words where it has none, as the tramlines-md specification states (TLMD_252 and TLMD_253). A skeleton labels each unit that carries a label `[agent]`, because an agent writes a new document.
 
 - <a id="sokf_schema_104"></a>SOKF_SCHEMA_104 [ubiquitous]: the schema SHALL declare in `labels` both `human` and `agent`, and no other key.
 - <a id="sokf_schema_105"></a>SOKF_SCHEMA_105 [ubiquitous]: the validator SHALL check each label of a document against the validator's own words for the label in the language of the document's schema.
 - <a id="sokf_schema_106"></a>SOKF_SCHEMA_106 [unwanted]: IF the validator has no words of its own for a label in the language of the schema, THEN the validator SHALL take the label's key as its words.
-- <a id="sokf_schema_107"></a>SOKF_SCHEMA_107 [ubiquitous]: the validator SHALL give each label the same words when it checks a document and when it writes a scaffold.
-- <a id="sokf_schema_108"></a>SOKF_SCHEMA_108 [ubiquitous]: the validator SHALL write the label `agent` on each unit of a scaffold that carries a label.
+- <a id="sokf_schema_107"></a>SOKF_SCHEMA_107 [ubiquitous]: the validator SHALL give each label the same words when it checks a document and when it writes a skeleton.
+- <a id="sokf_schema_108"></a>SOKF_SCHEMA_108 [ubiquitous]: the validator SHALL write the label `agent` on each unit of a skeleton that carries a label.
 
-The frontmatter of a scaffold has one link for each `links` entry of the schema that a hard `max` of 0 does not ban, and no optional region. The frontmatter of a skeleton has `links` with no entry where a `links` entry that the states admit has a `min` above zero, and no `links` otherwise.
-
-A `sokf:only` marker gates a part that only some states allow. In the body, the marker is a comment line before the part, and in the frontmatter, it is a comment at the end of a line. Where `only` lists several maps of states, the marker joins them with ` | `, and admits the states that any one of them admits.
-
-```text
-<!-- sokf:only state=open,done kind=bug -->
-<!-- sokf:only state=open | kind=bug -->
-resolution: none # sokf:only state=closed
-```
-
-When a tool copies a scaffold into a document, it keeps or drops each marked part according to the states of the document, and it removes the markers.
-
-Some checks apply only to files in the repository, and not to scaffolds or examples. These are the checks that a sidecar has an asset, that a sidecar has the type of the schema that governs its asset, that `resource` exists, that links resolve, and that `repo-path` and `document-id` values refer to existing files and documents.
+The frontmatter of a skeleton has `links` with no entry where a `links` entry that the states admit has a `min` above zero, and no `links` otherwise.
 
 ## 6. Lifecycle
 
@@ -190,6 +181,8 @@ The [tramlines specification](https://github.com/six5536/tramlines/blob/main/kno
 ## 8. Id templates
 
 A type schema can constrain `id` with a template, or fix it with `const`. A tool that creates a document fills in the placeholders of the template. The placeholder `${:seq}` stands for a number with `seq-width` digits, or three digits when `seq-width` is absent, and `${:slug}` stands for one or more slug words. Sequence numbers can have gaps. The [tramlines specification](https://github.com/six5536/tramlines/blob/main/knowledge/spec/tramlines-spec.md) states the rules of an id template (TL_58, TL_114 to TL_116, and TL_122).
+
+An example of a schema has an id of its own, written about another project, so the numbers in use for a type are those of its documents alone, and a number that an example holds stays free for a new document ([format specification][sokf:sokf-format-spec] §2).
 
 - <a id="sokf_schema_32"></a>SOKF_SCHEMA_32 [ubiquitous]: the document SHALL have a sequence number that no other document of its type has, where its id template contains `${:seq}`.
 - <a id="sokf_schema_46"></a>SOKF_SCHEMA_46 [event]: WHEN a writer creates a document whose id template contains `${:seq}`, the writer SHALL give it a number one higher than the highest number in use for its type.

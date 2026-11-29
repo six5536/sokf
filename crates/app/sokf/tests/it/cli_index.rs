@@ -26,7 +26,7 @@ fn a_missing_and_a_stale_index_are_errors_at_the_index_path() {
         "{stdout}"
     );
     assert!(
-        stdout.contains("/knowledge/schemas/glob.md:7: error: the `additional-files` glob `/knowledge/sub/index.md` matches the index `/knowledge/sub/index.md` (SOKF_SCHEMA_5)\n"),
+        stdout.contains("/knowledge/schemas/glob.schema.md:7: error: the `additional-files` glob `/knowledge/sub/index.md` matches the index `/knowledge/sub/index.md` (SOKF_SCHEMA_5)\n"),
         "{stdout}"
     );
     // The CRLF index is current after its line endings are normalised. The
@@ -85,7 +85,7 @@ fn paths_with_a_move_write_the_indexes_it_touches() {
     let (stdout, _, code) = f.run(&["validate", "--fix"]);
     assert_eq!(code, 1, "{stdout}");
     assert!(
-        stdout.starts_with("/knowledge/schemas/glob.md:7: error"),
+        stdout.starts_with("/knowledge/schemas/glob.schema.md:7: error"),
         "{stdout}"
     );
 }

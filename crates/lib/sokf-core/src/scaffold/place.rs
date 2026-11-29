@@ -44,7 +44,9 @@ pub struct Site<'a> {
     pub cwd: &'a Path,
 }
 
-/// `place` returns the path of the new document, named `<id>.md`. When the
+/// `place` returns the path of the new document, named `<id>.md`, or, for a
+/// `Schema`, `<name>.schema.md`, where `<name>` is the id without a leading
+/// `schema-`. When the
 /// schema enforces a path, the directory comes from the requested states.
 /// Otherwise the directory is the `--dir` directory, or, when `--dir` is
 /// absent, the schema's `root` or else the knowledge root. A `Schema` goes in the `schemas/` directory of the root.
@@ -71,7 +73,12 @@ pub fn place(
         states,
         cwd,
     } = *site;
-    let file = format!("{id}.md");
+    // A `Schema` has no store of its own type (`knowledge` is `None`).
+    let file = if knowledge.is_none() {
+        schema_file(id)
+    } else {
+        format!("{id}.md")
+    };
     let refuse = |msg: String| Error::New(msg);
     if !schema.paths.is_empty() {
         let derived = derived(schema, states)?;
@@ -139,6 +146,18 @@ pub fn place(
     directory
         .join(&file)
         .ok_or_else(|| Error::Internal(format!("{directory}/{file} is not a path")))
+}
+
+/// `schema_file` returns the name of the file of a new Schema document with
+/// the id `id`: the id without a leading `schema-`, followed by
+/// `.schema.md`, so `schema-issue` gives `issue.schema.md`.
+// sokf-implements: CLI-6_AC-132
+fn schema_file(id: &str) -> String {
+    let name = id
+        .strip_prefix("schema-")
+        .filter(|n| !n.is_empty())
+        .unwrap_or(id);
+    format!("{name}{}", crate::walk::SCHEMA_SUFFIX)
 }
 
 /// `asset` returns the path of the asset that a sidecar is created for,
@@ -224,6 +243,13 @@ pub fn slugify(stem: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // sokf-tests: CLI-6_AC-132
+    #[test]
+    fn a_new_schema_is_named_after_its_id() {
+        assert_eq!(schema_file("schema-issue"), "issue.schema.md");
+        assert_eq!(schema_file("note"), "note.schema.md");
+    }
 
     // sokf-tests: CLI-6_AC-31
     #[test]

@@ -218,11 +218,11 @@ mod tests {
         write(
             dir,
             "knowledge/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: Project KB\nscope: test\n",
+            "sokf: \"0.8\"\nname: Project KB\nscope: test\n",
         );
         write(
             dir,
-            "knowledge/schemas/note.md",
+            "knowledge/schemas/note.schema.md",
             "---\ntype: Schema\nid: schema-note\ntitle: Note\ndescription: A note.\n---\n\n````yaml\n````\n",
         );
         // The store has a subdirectory `core` and a file `core.md`, and the
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(
             idx.expected[&p("/knowledge/schemas/index.md")],
             "# schemas\n\n- [Note][sokf:schema-note] - A note.\n\n\
-             <!-- sokf:links -->\n\n[sokf:schema-note]: /knowledge/schemas/note.md\n"
+             <!-- sokf:links -->\n\n[sokf:schema-note]: /knowledge/schemas/note.schema.md\n"
         );
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -320,12 +320,12 @@ mod tests {
         write(
             &dir,
             "knowledge/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: \"\"\n",
+            "sokf: \"0.8\"\nname: \"\"\n",
         );
         write(
             &dir,
             "knowledge/inner/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: Inner\nscope: test\n",
+            "sokf: \"0.8\"\nname: Inner\nscope: test\n",
         );
         write(
             &dir,
@@ -335,7 +335,7 @@ mod tests {
         write(
             &dir,
             "docs/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: [1]\n",
+            "sokf: \"0.8\"\nname: [1]\n",
         );
         let m = model_at(&dir, &["/knowledge", "/knowledge/inner", "/docs"]);
         let idx = expected(&m, &[]);

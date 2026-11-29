@@ -73,19 +73,19 @@ sokf graph --json --query "nodes[?kind=='document'].id"           # the JSON for
 sokf graph planner --mermaid        # a Mermaid flowchart
 sokf locate planner                 # the absolute path of a document: cat "$(sokf locate planner)"
 sokf locate --asset flowers         # the file a sidecar describes; --json gives both paths
-sokf guide planner                  # the schema's guidance and example for each part of the document, at the document's states
-sokf guide issue-042-retry --state state=closed   # the guidance at the state that a document moves to
+sokf guide planner                  # the schema's guidance, and the path of the example to follow at the document's states
+sokf guide issue-042-retry --state state=closed   # the path of the example for the state that a document moves to
 
 sokf info grammar                   # the schema language, verbatim: the tramlines core grammar, the tramlines-md grammar, then SOKF's schema extension
 sokf info formats --schema readme   # the line formats a schema sees
 sokf info formats --layer formats.d # only the formats of the files of /.sokf/formats.d/
 sokf info formats --json --query types.slug   # one placeholder type of the registry, as JSON
 sokf new Issue --slug retry --title "Add a retry" --write
-                                    # the skeleton of a document at its derived path, and its guide on stderr
+                                    # the skeleton of a document at its derived path, and the path of the example to follow on stderr
 sokf new Issue --slug retry --title "Add a retry" --seq 42 --write
                                     # keep the sequence number 42 that the work already has
 sokf new Issue --slug retry --title "Add a retry" --write --json
-                                    # write the document, and print its id, path, text, and guide as JSON
+                                    # write the document, and print its id, path, text, and example as JSON
 
 sokf completions zsh                # a completion script for your shell
 sokf --help
@@ -123,10 +123,10 @@ These files and folders under `/.sokf/` configure the tool:
   files of `formats.d` declare differently is an error until
   `/.sokf/formats.yaml` declares it in full.
 - `/.sokf/texts.yaml` and each file `*.yaml` at any depth below
-  `/.sokf/texts.d/` hold sokf's own texts in another language, or in place of
-  its English, such as the rule for writing a description, which the guides
-  of `sokf new` and `sokf guide` print. The manifest's `primary-language` names the language of a store,
-  and a schema's `language` overrides it.
+  `/.sokf/texts.d/` give the words of the attribution labels, such as `agent`
+  in `[agent]`, in another language or in place of sokf's English. The
+  manifest's `primary-language` names the language of a store, and a schema's
+  `language` overrides it.
 - `/.sokf/harness.toml` records the harness parts that the tool wrote.
 
 Every path that the tool prints is relative to the repository root and starts

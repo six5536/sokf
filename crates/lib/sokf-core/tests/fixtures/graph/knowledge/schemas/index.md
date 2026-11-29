@@ -4,4 +4,4 @@
 
 <!-- sokf:links -->
 
-[sokf:subsystem]: /knowledge/schemas/subsystem.md
+[sokf:subsystem]: /knowledge/schemas/subsystem.schema.md

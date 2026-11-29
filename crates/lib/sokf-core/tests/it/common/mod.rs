@@ -17,8 +17,8 @@ use std::{
 };
 
 use sokf_core::{
-    BlockGuide, Cache, CacheMode, Config, DocumentGuide, Finding, Model, NewOptions, NewResult,
-    RepoRoot, Report, ValidateOptions, load_model, validate,
+    Cache, CacheMode, Config, Finding, Model, NewOptions, RepoRoot, Report, ValidateOptions,
+    load_model, validate,
 };
 
 /// `with_hooks` returns a configuration with a `[harness.NAME]` table for each harness of
@@ -54,6 +54,27 @@ pub fn age_file(path: &Path, secs: u64) {
     let f = fs::OpenOptions::new().write(true).open(path).unwrap();
     f.set_modified(SystemTime::now() - Duration::from_secs(secs))
         .unwrap();
+}
+
+/// `Examples` are the examples of a schema, one for each combination of its
+/// states: the states, joined by hyphens in the order of the lifecycle's keys,
+/// and the text of the example. A schema without a lifecycle has one example,
+/// whose states are empty.
+pub type Examples<'a> = &'a [(&'a str, &'a str)];
+
+/// `example_path` returns the path of the example at `states` of the Schema
+/// document at `schema`: the file beside it named after the schema and the
+/// states, such as `issue.open-bug.example.md`, or `note.example.md` when the
+/// states are empty.
+pub fn example_path(schema: &str, states: &str) -> String {
+    let stem = schema
+        .strip_suffix(".schema.md")
+        .expect("a schema's path ends in `.schema.md`");
+    if states.is_empty() {
+        format!("{stem}.example.md")
+    } else {
+        format!("{stem}.{states}.example.md")
+    }
 }
 
 /// A `TempTree` is a repository under `std::env::temp_dir()`, which is removed
@@ -113,6 +134,15 @@ impl TempTree {
         fs::write(path, text).unwrap();
     }
 
+    /// `write_schema` writes `text` as the Schema document at `rel`, and each
+    /// of `examples` beside it, as `example_path` names it.
+    pub fn write_schema(&self, rel: &str, text: &str, examples: Examples) {
+        self.write(rel, text);
+        for (states, example) in examples {
+            self.write(&example_path(rel, states), example);
+        }
+    }
+
     /// `take_requirement_formats` writes the formats of the lines of
     /// requirements documents, such as `user-story` and `requirement-ears`,
     /// as `/.sokf/formats.yaml`, because the tool embeds no format of its
@@ -130,7 +160,7 @@ impl TempTree {
         );
         self.write(
             "other/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: other\nscope: test\n",
+            "sokf: \"0.8\"\nname: other\nscope: test\n",
         );
     }
 
@@ -210,7 +240,7 @@ impl TempTree {
         let mut report = self.validate_all(fix, cache);
         report
             .errors
-            .retain(|f| !f.message.contains("` has no anchor; its repair writes `"));
+            .retain(|f| !f.message.contains("` has no anchor `<a id="));
         report
     }
 
@@ -425,36 +455,4 @@ pub fn not_missing(report: &Report, path: &str) -> Vec<String> {
         .filter(|f| f.path.as_str() == path && !MISSING.contains(&f.criterion.as_str()))
         .map(lined)
         .collect()
-}
-
-/// `examples` returns each example of the guide of `result`, in the order of
-/// the guide: the frontmatter keys, the `links` rules, the preamble, and each
-/// section, each followed by its blocks.
-pub fn examples(result: &NewResult) -> Vec<String> {
-    guide_examples(result.guide.as_ref().expect("a guide"))
-}
-
-/// `guide_examples` returns each example of `guide`, as `examples` does.
-pub fn guide_examples(guide: &DocumentGuide) -> Vec<String> {
-    fn blocks(list: &[BlockGuide], out: &mut Vec<String>) {
-        for b in list {
-            out.extend(b.example.clone());
-            blocks(&b.blocks, out);
-        }
-    }
-    let mut out: Vec<String> = guide
-        .frontmatter
-        .iter()
-        .filter_map(|k| k.example.clone())
-        .collect();
-    out.extend(guide.links.iter().map(|l| l.example.clone()));
-    if let Some(p) = &guide.preamble {
-        out.extend(p.example.clone());
-        blocks(&p.blocks, &mut out);
-    }
-    for s in &guide.sections {
-        out.extend(s.example.clone());
-        blocks(&s.blocks, &mut out);
-    }
-    out
 }

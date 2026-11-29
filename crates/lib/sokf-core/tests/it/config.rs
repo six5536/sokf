@@ -44,12 +44,20 @@ fn errors_on(tree: &TempTree, path: &str) -> Vec<String> {
 fn schemas_of_two_roots_that_match_one_file_are_each_an_error() {
     let tree = TempTree::fixture("clean");
     tree.add_other_store();
-    tree.write(
-        "other/schemas/readme.md",
+    tree.write_schema(
+        "other/schemas/readme.schema.md",
         "---\ntype: Schema\nid: schema-other-readme\ndescription: The readme again.\n---\n\n````yaml\nline-limit: 0\nadditional-files: /README.md\nsections: []\n````\n",
+        &[(
+            "",
+            r"
+",
+        )],
     );
     let expected = "/README.md matches the schemas schema-other-readme and schema-readme, but a file can match only one schema";
-    for schema in ["/knowledge/schemas/readme.md", "/other/schemas/readme.md"] {
+    for schema in [
+        "/knowledge/schemas/readme.schema.md",
+        "/other/schemas/readme.schema.md",
+    ] {
         let errors = errors_on(&tree, schema);
         assert!(
             errors.iter().any(|m| m == expected),

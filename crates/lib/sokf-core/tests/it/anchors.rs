@@ -41,22 +41,69 @@ sections:
           pattern: '^`(?P<term>[^`]+)` - '
           key: term
           unique: knowledge
-          example: '`Short code` - Seven letters.'
       - kind: code
         lang: text
         each:
           lines:
             - template: 'node ${name:slug}'
               key: name
-              example: node alpha
-  - heading: { template: 'Part: ${part:slug}', key: part, example: 'Part: one' }
+  - heading: { template: 'Part: ${part:slug}', key: part }
     level: 2
     repeat: true
     blocks:
       - kind: prose
-        example: The first part.
 ````
 ";
+
+/// The example of `TERM_SCHEMA`.
+const TERM_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Term
+id: term-example
+title: Term example
+---
+
+# Term example
+
+- <a id="short-code"></a>`Short code` - Seven letters.
+
+<a id="alpha"></a>
+
+```text
+node alpha
+```
+
+## <a id="one"></a>Part: one
+
+The first part.
+"#,
+)];
+
+/// The example of `TERM_SCHEMA` with its terms in emphasis.
+const EMPHASIS_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Term
+id: term-example
+title: Term example
+---
+
+# Term example
+
+- <a id="short"></a>_Short_ - Five letters.
+
+<a id="alpha"></a>
+
+```text
+node alpha
+```
+
+## <a id="one"></a>Part: one
+
+The first part.
+"#,
+)];
 
 const GOOD: &str = "---\ntype: Term\nid: terms\ntitle: Terms\n---\n\n# Terms\n\n- <a id=\"short-code\"></a>`Short code` - Seven letters.\n- <a id=\"visit\"></a>`Visit` - One opening of [a part](#one).\n\n<a id=\"alpha\"></a><a id=\"beta\"></a>\n\n```text\nnode alpha\nnode beta\n```\n\n## <a id=\"one\"></a>Part: one\n\nThe first part.\n";
 
@@ -69,10 +116,13 @@ fn bare() -> String {
 }
 
 fn tree(doc: &str) -> TempTree {
-    TempTree::clean_with(&[
-        ("knowledge/schemas/term.md", TERM_SCHEMA),
-        ("knowledge/terms.md", doc),
-    ])
+    let tree = TempTree::clean_with(&[("knowledge/terms.md", doc)]);
+    tree.write_schema(
+        "knowledge/schemas/term.schema.md",
+        TERM_SCHEMA,
+        TERM_EXAMPLES,
+    );
+    tree
 }
 
 /// `errors` validates the tree and returns every error on the terms
@@ -81,7 +131,7 @@ fn errors(tree: &TempTree, fix: bool) -> Vec<String> {
     tree.validate_all(fix, CacheMode::Off)
         .errors
         .iter()
-        .filter(|f| matches!(f.path.file_name(), "terms.md" | "term.md"))
+        .filter(|f| matches!(f.path.file_name(), "terms.md" | "term.schema.md"))
         .map(lined)
         .collect()
 }
@@ -102,11 +152,11 @@ fn a_missing_anchor_is_reported_where_its_key_is_and_fix_writes_it() {
     assert_eq!(
         errors(&t, false),
         vec![
-            "9: key `Short code` has no anchor; its repair writes `<a id=\"short-code\"></a>` before it",
-            "10: key `Visit` has no anchor; its repair writes `<a id=\"visit\"></a>` before it",
-            "12: key `alpha` has no anchor; its repair writes `<a id=\"alpha\"></a>` before it",
-            "12: key `beta` has no anchor; its repair writes `<a id=\"beta\"></a>` before it",
-            "17: key `one` has no anchor; its repair writes `<a id=\"one\"></a>` before it",
+            "9: key `Short code` has no anchor `<a id=\"short-code\"></a>`",
+            "10: key `Visit` has no anchor `<a id=\"visit\"></a>`",
+            "12: key `alpha` has no anchor `<a id=\"alpha\"></a>`",
+            "12: key `beta` has no anchor `<a id=\"beta\"></a>`",
+            "17: key `one` has no anchor `<a id=\"one\"></a>`",
         ]
     );
     assert_eq!(errors(&t, true), [] as [std::string::String; 0]);
@@ -203,9 +253,7 @@ fn two_keys_or_a_key_and_a_heading_may_not_share_a_slug() {
     let t = tree(&doc);
     assert_eq!(
         errors(&t, false),
-        vec![
-            "11: key `visit` has the slug `visit` of key `Visit` at line 10; each key needs a slug of its own"
-        ]
+        vec!["11: key `visit` has the slug `visit` of key `Visit` at line 10"]
     );
     // `Part one` and the heading `Part: one` both have the slug `part-one`.
     let doc = GOOD.replace(
@@ -218,9 +266,7 @@ fn two_keys_or_a_key_and_a_heading_may_not_share_a_slug() {
         .collect();
     assert_eq!(
         got,
-        vec![
-            "11: key `Part one` has the slug `part-one` of the heading at line 20; keys and headings share one namespace"
-        ]
+        vec!["11: key `Part one` has the slug `part-one` of the heading at line 20"]
     );
 }
 
@@ -234,12 +280,39 @@ fn a_repeated_heading_is_linked_by_its_suffix_and_a_key_may_not_take_it() {
     // The schema gains a section of notes, whose headings capture no key.
     let with_notes = |doc: &str| {
         let t = tree(doc);
-        t.write(
-            "knowledge/schemas/term.md",
+        t.write_schema(
+            "knowledge/schemas/term.schema.md",
             &TERM_SCHEMA.replace(
                 "\n````\n",
-                "\n  - heading: { template: 'Note: ${}', example: 'Note: two' }\n    level: 2\n    repeat: true\n    blocks:\n      - kind: prose\n        example: The note.\n````\n",
+                "\n  - heading: { template: 'Note: ${}' }\n    level: 2\n    repeat: true\n    blocks:\n      - kind: prose\n````\n",
             ),
+            &[(
+                "",
+                r#"---
+type: Term
+id: term-example
+title: Term example
+---
+
+# Term example
+
+- <a id="short-code"></a>`Short code` - Seven letters.
+
+<a id="alpha"></a>
+
+```text
+node alpha
+```
+
+## <a id="one"></a>Part: one
+
+The first part.
+
+## Note: two
+
+The note.
+"#,
+            )],
         );
         t
     };
@@ -412,13 +485,8 @@ fn a_new_document_carries_its_anchors() {
     )
     .unwrap();
     // The skeleton holds no part whose text an example gives, so it
-    // captures no key and holds no anchor, and the guide gives each key in
-    // its example.
+    // captures no key and holds no anchor.
     assert!(!made.document.contains("<a id="), "{}", made.document);
-    let all = crate::common::examples(&made).join("\n");
-    for key in ["`Short code` -", "```text", "## Part: one"] {
-        assert!(all.contains(key), "{all}");
-    }
     let report = t.validate_all(false, CacheMode::Off);
     assert_eq!(
         crate::common::not_missing(&report, made.path.as_str()),
@@ -477,15 +545,10 @@ proptest! {
 // sokf-tests: SOKF_FORMAT_72
 #[test]
 fn a_key_with_emphasis_is_named_by_the_slug_of_its_plain_text() {
-    let schema = TERM_SCHEMA
-        .replace(
-            "          pattern: '^`(?P<term>[^`]+)` - '\n",
-            "          pattern: '^(?P<term>_[A-Z][a-z]+_) - '\n",
-        )
-        .replace(
-            "          example: '`Short code` - Seven letters.'\n",
-            "          example: '_Short_ - Five letters.'\n",
-        );
+    let schema = TERM_SCHEMA.replace(
+        "          pattern: '^`(?P<term>[^`]+)` - '\n",
+        "          pattern: '^(?P<term>_[A-Z][a-z]+_) - '\n",
+    );
     for term in ["*Short*", "_Short_"] {
         let doc = GOOD
             .replace(
@@ -500,10 +563,14 @@ fn a_key_with_emphasis_is_named_by_the_slug_of_its_plain_text() {
                 "- <a id=\"long\"></a>_Long_ - Four letters, unlike [the short term][sokf:#short] of [the terms][sokf:terms#short].\n",
             );
         let t = TempTree::clean_with(&[
-            ("knowledge/schemas/term.md", &schema),
             ("knowledge/terms.md", &doc),
             ("knowledge/others.md", &other),
         ]);
+        t.write_schema(
+            "knowledge/schemas/term.schema.md",
+            &schema,
+            EMPHASIS_EXAMPLES,
+        );
         let errors = |t: &TempTree, fix: bool| -> Vec<String> {
             t.validate_all(fix, CacheMode::Off)
                 .errors
@@ -547,10 +614,8 @@ fn a_fragment_names_a_key_of_a_fence_by_the_slug_of_its_text() {
             "The first part.",
             "The first part, after [an option][sokf:terms#Option<T>].",
         );
-    let t = TempTree::clean_with(&[
-        ("knowledge/schemas/term.md", &schema),
-        ("knowledge/terms.md", &doc),
-    ]);
+    let t = TempTree::clean_with(&[("knowledge/terms.md", &doc)]);
+    t.write_schema("knowledge/schemas/term.schema.md", &schema, TERM_EXAMPLES);
     assert_eq!(
         errors(&t, false),
         vec![
@@ -581,10 +646,7 @@ fn a_bare_fragment_is_never_rewritten_to_another_key() {
             "          pattern: '^`(?P<term>[^`]+)` - '\n",
             "          pattern: '^(?P<term>_[A-Z][a-z]+_) - '\n",
         )
-        .replace(
-            "          example: '`Short code` - Seven letters.'\n",
-            "          example: '_Short_ - Five letters.'\n",
-        )
+
         .replace(
             "            - template: 'node ${name:slug}'\n              key: name\n",
             "            - template: 'node ${name}'\n              key: name\n              unique: knowledge\n",
@@ -599,7 +661,6 @@ fn a_bare_fragment_is_never_rewritten_to_another_key() {
             .replace("<a id=\"beta\"></a>", "")
     };
     let t = TempTree::clean_with(&[
-        ("knowledge/schemas/term.md", &schema),
         ("knowledge/a.md", &doc("a", "_Short_", "_Long_", "")),
         ("knowledge/b.md", &doc("b", "_Short_", "_Tall_", "")),
         (
@@ -612,6 +673,11 @@ fn a_bare_fragment_is_never_rewritten_to_another_key() {
             ),
         ),
     ]);
+    t.write_schema(
+        "knowledge/schemas/term.schema.md",
+        &schema,
+        EMPHASIS_EXAMPLES,
+    );
     t.validate_all(true, CacheMode::Off);
     let c = t.read("knowledge/c.md");
     assert!(c.contains("[the fence key][sokf:#_Short_]"), "{c}");

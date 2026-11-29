@@ -71,13 +71,13 @@ pub enum Command {
     Validate(ValidateArgs),
     /// Print the schema language or the format registry that the validator uses.
     Info(InfoArgs),
-    /// Create a document of a type from its schema's skeleton, and print its guide.
+    /// Create a document of a type from its schema's skeleton, and name the example to follow.
     New(NewArgs),
     /// Print the knowledge as a graph, starting from any document, file, key, or directory.
     Graph(GraphArgs),
     /// Print the path of the document that each id identifies.
     Locate(LocateArgs),
-    /// Print the guidance that each document's schema gives for its parts, at the document's lifecycle states.
+    /// Print the guidance of each document's schema, and the example to follow at the document's lifecycle states.
     Guide(GuideArgs),
     /// Print a shell completion script to stdout.
     Completions(CompletionsArgs),
@@ -563,11 +563,11 @@ pub struct NewArgs {
     #[arg(long = "for", value_name = "PATH")]
     pub for_asset: Option<PathBuf>,
 
-    /// Write the file at its derived path and report `created PATH`, where PATH is that path, with the guide on stderr. With `--json`, print the JSON object instead of that line.
+    /// Write the file at its derived path and report `created PATH`, where PATH is that path, with the example to follow on stderr. With `--json`, print the JSON object instead of that line.
     #[arg(long, conflicts_with = "id_only")]
     pub write: bool,
 
-    /// Print one JSON object with the id, the path, the document, and its guide, instead of the document alone and the guide on stderr, or, with `--write`, instead of the `created` line. `--json-schema` prints its schema.
+    /// Print one JSON object with the id, the path, the document, and the path of the example to follow, instead of the document alone and the example on stderr, or, with `--write`, instead of the `created` line. `--json-schema` prints its schema.
     #[arg(long, conflicts_with = "id_only")]
     pub json: bool,
 

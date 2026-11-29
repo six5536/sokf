@@ -9,9 +9,10 @@ use super::Finding;
 /// content, an index that is missing, a label, a `to`, or an include in a
 /// longer form than its canonical one, a path link to a document or an
 /// asset, a fragment of a label written as text, a sidecar's `resource`, a document out
-/// of the directory of its states or of its schema's root, and a heading
-/// that is setext, renamed, or bound to a frontmatter key.
-const ALWAYS: [&str; 14] = [
+/// of the directory of its states or of its schema's root, a heading
+/// that is setext, renamed, or bound to a frontmatter key, and an anchor
+/// that tramlines' repair moves, writes, or removes.
+const ALWAYS: [&str; 15] = [
     "SOKF_FORMAT_31",
     "SOKF_FORMAT_60",
     "SOKF_FORMAT_65",
@@ -23,6 +24,7 @@ const ALWAYS: [&str; 14] = [
     "SOKF_FORMAT_96",
     "SOKF_SCHEMA_26",
     "SOKF_SCHEMA_51",
+    "TLMD_109",
     "TLMD_137",
     "TLMD_138",
     "TLMD_165",
@@ -30,16 +32,14 @@ const ALWAYS: [&str; 14] = [
 
 /// `fixable` returns whether `--fix` repairs the finding `f`: a finding of a
 /// key of `ALWAYS`, a stale include that sokf can regenerate, a fragment
-/// written as a heading's text, a stale index in the generated form, an
-/// include of an asset by its path, and an anchor that tramlines' repair
-/// moves, writes, or removes.
+/// written as a heading's text, a stale index in the generated form, and an
+/// include of an asset by its path.
 pub(crate) fn fixable(f: &Finding) -> bool {
     match f.criterion.as_str() {
         "SOKF_FORMAT_85" => !f.message.contains("cannot be regenerated"),
         "SOKF_FORMAT_73" => f.message.contains("uses the heading text"),
         "SOKF_FORMAT_88" => f.message.contains("refers to an asset by path"),
         "SOKF_FORMAT_97" => f.message.starts_with("the index is stale"),
-        "TLMD_109" => f.message.contains("its repair"),
         key => ALWAYS.contains(&key),
     }
 }
@@ -91,7 +91,7 @@ mod tests {
         )));
         assert!(fixable(&finding(
             "TLMD_109",
-            "key K has no anchor; its repair writes `<a id=\"k\"></a>` before it"
+            "key `K` has no anchor `<a id=\"k\"></a>`"
         )));
         assert!(!fixable(&finding(
             "SOKF_FORMAT_61",

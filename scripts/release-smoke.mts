@@ -8,8 +8,9 @@
 // run it on your machine, run `mise run test:smoke`, which builds the release
 // binary first.
 //
-// The script mirrors crates/app/sokf/tests/it/cli.rs on purpose: those tests
-// check the code, and this script checks the shipped artifact. When you extend one, extend the other.
+// The script mirrors the tests of crates/app/sokf/tests/it/ on purpose, chiefly
+// cli.rs, cli_init.rs, and cli_new.rs: those tests check the code, and this
+// script checks the shipped artifact. When you extend one, extend the other.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -100,17 +101,18 @@ try {
   }
 
   // `sokf new` writes the skeleton of a schema, updates the index that lists
-  // it, and prints on stderr the guide of the new document, which names it.
-  // `--json` puts the same guide in its object, and writes nothing.
+  // it, and prints on stderr sokf's short text on writing a schema, which has
+  // no example to name. `--json` gives the path of the new document and no
+  // example, and writes nothing.
   const made = run(["--repo-root", repo, "new", "Schema", "--id", "schema-note", "--write"], 0);
   if (
     made.stdout !==
-    "created /knowledge/schemas/schema-note.md\nupdated /knowledge/schemas/index.md\n"
+    "created /knowledge/schemas/note.schema.md\nupdated /knowledge/schemas/index.md\n"
   ) {
     fail(`unexpected new report: ${JSON.stringify(made.stdout)}`);
   }
-  if (!made.stderr.includes("\n/knowledge/schemas/schema-note.md (Schema)\n")) {
-    fail(`the guide of the new schema does not name it: ${JSON.stringify(made.stderr)}`);
+  if (!made.stderr.startsWith("A Schema document holds its schema in one YAML fence")) {
+    fail(`new prints no text on writing a schema: ${JSON.stringify(made.stderr)}`);
   }
   const drafted = run(["--repo-root", repo, "new", "Schema", "--id", "schema-draft", "--json"], 0);
   let draft: unknown;
@@ -123,25 +125,26 @@ try {
   }
   if (
     !isRecord(draft) ||
-    !isRecord(draft.guide) ||
-    draft.guide.path !== "/knowledge/schemas/schema-draft.md"
+    draft.path !== "/knowledge/schemas/draft.schema.md" ||
+    "example" in draft
   ) {
-    fail(`new --json holds no guide of the new document: ${drafted.stdout}`);
+    fail(`unexpected new --json object: ${drafted.stdout}`);
   }
-  if (existsSync(join(repo, "knowledge", "schemas", "schema-draft.md"))) {
+  if (existsSync(join(repo, "knowledge", "schemas", "draft.schema.md"))) {
     fail("new --json without --write wrote the document");
   }
 
   // The skeleton holds no example, so `sokf validate` reports each part that
   // is still to write, and passes once the writer writes them: the
-  // description, and the fence of a schema of a note with one paragraph.
+  // description, the fence of a schema of a note with one paragraph, and the
+  // example of a note beside the schema.
   const unfilled = run(["--repo-root", repo, "validate"], 1).stdout;
   if (
-    !unfilled.includes("/knowledge/schemas/schema-note.md:5: error: frontmatter key `description`")
+    !unfilled.includes("/knowledge/schemas/note.schema.md:5: error: frontmatter key `description`")
   ) {
     fail(`the unfilled schema is not reported: ${JSON.stringify(unfilled)}`);
   }
-  const schema = join(repo, "knowledge", "schemas", "schema-note.md");
+  const schema = join(repo, "knowledge", "schemas", "note.schema.md");
   const skeleton = readFileSync(schema, "utf8");
   if (!skeleton.endsWith("\ndescription:\n---\n")) {
     fail(`unexpected skeleton of a schema: ${JSON.stringify(skeleton)}`);
@@ -164,19 +167,28 @@ try {
         "    level: 1",
         "    blocks:",
         "      - kind: prose",
-        "        example: Milk, bread, and the good coffee.",
         "````",
         "",
       ].join("\n"),
+  );
+  writeFileSync(
+    join(repo, "knowledge", "schemas", "note.example.md"),
+    "---\ntype: Note\nid: shopping\ntitle: Shopping\n---\n\n# Shopping\n\nMilk, bread, and the good coffee.\n",
   );
   run(["--repo-root", repo, "validate", "--fix"], 0);
   if (run(["--repo-root", repo, "validate"], 0).stdout !== "0 errors, 0 warnings\n") {
     fail("the written schema does not validate");
   }
 
-  // A document of the new type starts as a skeleton too, which `sokf
-  // validate` reports until its writer writes the paragraph.
-  run(["--repo-root", repo, "new", "Note", "--id", "groceries", "--write"], 0);
+  // A document of the new type starts as a skeleton too, which names the
+  // example to follow, and which `sokf validate` reports until its writer
+  // writes the paragraph.
+  const started = run(["--repo-root", repo, "new", "Note", "--id", "groceries", "--write"], 0);
+  if (
+    started.stderr !== "Write the document like the example in /knowledge/schemas/note.example.md\n"
+  ) {
+    fail(`new names no example of the note: ${JSON.stringify(started.stderr)}`);
+  }
   if (!run(["--repo-root", repo, "validate"], 1).stdout.includes("/knowledge/groceries.md:")) {
     fail("the unfilled note is not reported");
   }

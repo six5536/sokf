@@ -4,44 +4,36 @@ expression: text
 ---
 /knowledge/tasks/open/task-001-descale.md (Task, state=open)
 
-A task records one piece of work for one person. The text holds no TODO, because the task itself records what remains.
+A task records one piece of work for one person. It stays open while its work remains, and it says who does the work while it is open.
 
-Frontmatter:
-  tags (optional): Usually up to 3 values. Never leave out or merge content to stay within the count. When at the limit: Keep the tags that a reader searches for.
-    Example:
-      tags: [kitchen]
-  owner (optional): The owner is the person who does the work.
-    Example:
-      owner: ada
-  state: A task is open while its work remains.
-  links (depends-on, optional): A depends-on link points to a task that has to finish first. At most 2 `depends-on` links. Never leave out or merge content to stay within the count. When at the limit: Merge the tasks that this one waits for.
-    Example:
-      links:
-        - rel: depends-on
-          to: target-id
+# ${title}
 
-# <title>
-  The opening says why the work matters.
-  prose: The summary says what the work changes. Usually up to 1 paragraph. Never leave out or merge content to stay within the count. When at the limit: Put the details in the steps.
+The opening says why the work matters and what it changes, in a sentence or two.
 
-## Steps
-  This section lists the steps in order.
-  numbered-list: Each step holds one action. A step holds no "then", because each step is one action.
+## Steps (open)
 
-### Notes (absent, optional)
-  This section holds what a later step needs to know.
-  Example:
-    ### Notes
+The steps come in the order in which the work is done, with one action in each.
 
-    The vinegar is under the sink.
+### Notes (open)
+
+The notes hold what a later step needs to know, such as where a tool is kept.
+
+## Outcome (done)
+
+The outcome says what the work delivered, in terms that the reader of the [first task][sokf:task-001-descale] would recognise.
+
+## Follow-up (done)
+
+The follow-up names the work that the task leaves, each piece as a task of its own.
+
+Write the document like the example in /knowledge/schemas/task.open.example.md
 
 /knowledge/notes/note-kettle.md (Note)
 
-Preamble:
-  The preamble says what the note is about.
-  prose: One paragraph introduces the note.
+A note records the quirks of one thing in the house. Its opening paragraph says what the thing is.
 
 ## Details
-  bullet-list: Each item names one quirk, with its key before a colon.
-    Example:
-      - lid: The lid sticks.
+
+Each detail names one quirk, after the key that a link can cite.
+
+Write the document like the example in /knowledge/schemas/note.example.md

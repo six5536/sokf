@@ -13,79 +13,18 @@ fn a_tag_is_looked_up_without_case_and_then_without_its_last_subtags() {
 // sokf-tests: CONF-12_AC-6
 #[test]
 fn a_tag_that_ends_in_a_single_letter_takes_its_own_entry() {
-    let t =
-        Texts::default().with("de-x-a: { description: Eigen. }\nde: { description: Allgemein. }\n");
-    assert_eq!(t.words("de-X-A", "description"), Some("Eigen."));
-    assert_eq!(t.words("de-x-b", "description"), Some("Allgemein."));
-}
-
-// A unit's form other than `one` and `other`, such as `few`, is
-// ignored, as the tramlines command ignores it.
-#[test]
-fn a_further_form_of_a_unit_is_ignored() {
-    let path = RepoPath::parse("/.sokf/texts.yaml").unwrap();
-    let parsed = parse(
-        &path,
-        "pl: { units: { item: { one: punkt, few: punkty, other: punktów } } }\n",
-    )
-    .unwrap();
-    assert_eq!(
-        parsed
-            .iter()
-            .map(|e| (&*e.entry, &e.text))
-            .collect::<Vec<_>>(),
-        [(
-            "units.item",
-            &Text::Forms {
-                one: "punkt".into(),
-                other: "punktów".into()
-            }
-        )]
-    );
-}
-
-#[test]
-fn a_template_is_filled_in_one_pass() {
-    assert_eq!(
-        fill_template(
-            "At most {count} {unit}.",
-            &[("count", "3"), ("unit", "{count}")]
-        ),
-        "At most 3 {count}."
-    );
-    assert_eq!(
-        fill_template("{x} {unit} {", &[("unit", "items")]),
-        "{x} items {"
-    );
-    assert_eq!(
-        placeholders("a {count} {not here} {} {unit}{"),
-        ["count", "unit"]
-    );
+    let t = Texts::default()
+        .with("de-x-a: { labels: { human: Eigen } }\nde: { labels: { human: Allgemein } }\n");
+    assert_eq!(t.label("de-X-A", "human").as_deref(), Some("Eigen"));
+    assert_eq!(t.label("de-x-b", "human").as_deref(), Some("Allgemein"));
 }
 
 #[test]
 fn sokf_english_holds_every_entry() {
     let t = Texts::english();
-    for entry in [
-        "description",
-        "limit.hard",
-        "limit.soft",
-        "limit.ban",
-        "rule-unit",
-    ] {
-        assert!(t.words("en", entry).is_some(), "{entry}");
-    }
-    for unit in UNITS {
-        assert!(t.forms("en-GB", unit).is_some(), "{unit}");
-    }
-    assert!(t.words("de", "description").is_none());
     // The English words of each label are its key (D-10 of issue 265).
     for label in LABELS {
-        assert_eq!(t.label("en", label).as_deref(), Some(label));
-        assert!(
-            t.words("en", &format!("attribution.{label}")).is_some(),
-            "{label}"
-        );
+        assert_eq!(t.label("en-GB", label).as_deref(), Some(label));
     }
     assert_eq!(t.label("de", "human"), None);
 }
@@ -111,7 +50,7 @@ fn the_labels_take_words_that_a_label_can_hold() {
             "de: { labels: { robot: x } }\n",
             "`labels.robot` is no label",
         ),
-        ("de: { attribution: { human: [x] } }\n", "no string"),
+        ("de: { labels: { human: [x] } }\n", "no string"),
     ] {
         let e = parse(&path, text).unwrap_err().to_string();
         assert!(e.contains(says), "{text:?} -> {e}");
@@ -160,52 +99,15 @@ fn the_labels_take_words_that_a_label_can_hold() {
     }
 }
 
-// The English rule for a description is the format specification's
-// definition of `description`, word for word (D-17 of issue 260).
-#[test]
-fn the_english_rule_for_a_description_is_the_definition_of_the_format() {
-    let spec = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../sokf-spec/sokf-format-spec.md"),
-    )
-    .unwrap();
-    let definition = spec
-        .lines()
-        .find_map(|l| l.strip_prefix("- `description` - The text that the index"))
-        .map(|rest| format!("The text that the index{rest}"))
-        .unwrap();
-    assert_eq!(
-        Texts::english().words("en", "description"),
-        Some(definition.as_str())
-    );
-}
-
+// sokf-tests: CONF-12_AC-4
+// sokf-tests: CONF-12_AC-8
 #[test]
 fn a_file_of_another_shape_is_refused() {
     let path = RepoPath::parse("/.sokf/texts.yaml").unwrap();
     for (text, says) in [
         ("- de\n", "no map from language tags"),
         ("d_e: {}\n", "no language tag"),
-        ("de: { title: x }\n", "`title` is no text of sokf's"),
-        ("de: { limit: { hard: 'Höchstens {cnt}.' } }\n", "`{cnt}`"),
-        (
-            "de: { description: 'Der {unit}' }\n",
-            "takes no placeholder",
-        ),
-        (
-            "de: { units: { item: { one: Punkt } } }\n",
-            "no map of the strings",
-        ),
-        (
-            "de: { units: { word: { one: a, other: b } } }\n",
-            "no unit of sokf's",
-        ),
-        ("de: { description: [x] }\n", "no string"),
-        (
-            "de: { limit: { hard: 'Höchstens {unit}.' } }\n",
-            "holds no `{count}`",
-        ),
-        ("de: { rule-unit: '{unit}' }\n", "holds no `{name}`"),
+        ("de: { labels: [x] }\n", "`labels` is no map"),
         ("de: {}\nDE: {}\n", "gives the language of line 1 again"),
         ("de: [\n", ""),
     ] {
@@ -216,7 +118,35 @@ fn a_file_of_another_shape_is_refused() {
         );
     }
     assert!(parse(&path, "").unwrap().is_empty());
-    assert!(parse(&path, "de: { limit: { ban: 'Keine {unit}.' } }\n").is_ok());
+}
+
+// A file of texts that gives an entry other than `labels`, among them those
+// that sokf's texts held for the scaffold and the guide of each part, stops
+// the run with an error that names the file and the entry.
+// sokf-tests: CONF-12_AC-11
+#[test]
+fn an_entry_other_than_the_labels_is_refused() {
+    let path = RepoPath::parse("/.sokf/texts.d/pack.yaml").unwrap();
+    for entry in [
+        "title: x",
+        "description: Eine Zeile.",
+        "attribution: { human: Ein Mensch. }",
+        "limit: { hard: 'Höchstens {count} {unit}.' }",
+        "rule-unit: '`{name}` {unit}'",
+        "units: { item: { one: Punkt, other: Punkte } }",
+    ] {
+        let name = entry.split_once(':').unwrap().0;
+        let e = parse(&path, &format!("de: {{ {entry} }}\n"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.starts_with("/.sokf/texts.d/pack.yaml: ")
+                && e.contains(&format!(
+                    "`{name}` is no text of sokf's; a language holds `labels`"
+                )),
+            "{entry} -> {e}"
+        );
+    }
 }
 
 // The error on a label whose words are the other label's key names the file

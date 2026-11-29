@@ -295,12 +295,13 @@ fn write_tree(docs: &[Doc]) -> TempTree {
     let tree = TempTree::empty("graph-prop");
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: k\nscope: test\n",
+        "sokf: \"0.8\"\nname: k\nscope: test\n",
     );
     tree.write("src/a.rs", "fn a() {}\n");
-    tree.write(
-        "knowledge/schemas/note.md",
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
         "---\ntype: Schema\nid: schema-note\n---\n\n# Note\n\n````yaml\nline-limit: 0\nadditional-files: ['/docs/*.md', '/knowledge/*.txt']\nfrontmatter:\n  type:\n    const: Note\nsections: []\n````\n",
+        &[("", "---\ntype: Note\nid: note-example\ntitle: Note example\n---\n")],
     );
     tree.write(
         "docs/guide.md",
@@ -629,7 +630,7 @@ proptest! {
             .enumerate()
             .map(|(i, d)| format!("/knowledge/{}d{i}.md", ["", "sub/", "sub/deep/"][d.dir as usize]))
             .collect();
-        expected.push("/knowledge/schemas/note.md".into());
+        expected.push("/knowledge/schemas/note.schema.md".into());
         expected.sort();
         prop_assert_eq!(documents, expected.iter().map(String::as_str).collect::<Vec<_>>());
         let additional: Vec<&str> = listed

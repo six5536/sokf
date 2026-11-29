@@ -103,11 +103,11 @@ fn an_empty_repository_gets_every_part_and_the_record() {
     let skill = tree.read(".claude/skills/sokf/SKILL.md");
     assert!(skill.starts_with("---\nname: sokf\n"), "{skill}");
     assert!(skill.contains("Written by sokf "), "{skill}");
-    assert!(skill.contains("# SOKF v0.7"), "{skill}");
+    assert!(skill.contains("# SOKF v0.8"), "{skill}");
     assert_eq!(
         tree.read("CLAUDE.md"),
         format!(
-            "<!-- sokf:harness -->\n\n{}<!-- /sokf:harness -->\n",
+            "<!-- sokf:harness -->\n\n{}\n<!-- /sokf:harness -->\n",
             include_str!("../../../../../harness/instructions.md")
         )
     );
@@ -243,7 +243,7 @@ fn a_skill_the_tool_never_wrote_is_edited_until_forced() {
     assert_eq!(parts(&out)[1].verb(), "rewrote");
     assert!(
         tree.read(".claude/skills/sokf/SKILL.md")
-            .contains("# SOKF v0.7")
+            .contains("# SOKF v0.8")
     );
     assert!(
         tree.read(".sokf/harness.toml")
@@ -576,27 +576,29 @@ fn a_formatter_may_relay_out_the_block_without_making_it_edited() {
 // sokf-tests: CLI-3_AC-13
 // sokf-tests: CLI-3_AC-56
 #[test]
-fn a_part_that_oxfmt_re_laid_is_current() {
+fn a_part_in_the_layout_of_oxfmt_or_of_sokf_0_9_is_current() {
     let tree = TempTree::empty("harness-oxfmt");
     opt_in(&tree);
     tree.write("AGENTS.md", "# Demo\n");
     install(&tree, None, false).unwrap();
-    // The changes that oxfmt 0.77.0 makes to the files that sokf wrote: a
-    // blank line before a list and before the closing marker, a blank line
-    // before the item that follows an item with a second paragraph, in a list
-    // that is loose already, and a short array on one line.
+    // sokf writes the block and the skill as oxfmt 0.77.0 lays them out, so
+    // they take the layout that sokf 0.9.0 wrote, before oxfmt laid them out
+    // again: no blank line before the list or before the closing marker, and
+    // none before the item that follows an item with a second paragraph, in
+    // a list that is loose already. The settings take oxfmt's change: a
+    // short array on one line.
     let written = tree.read("AGENTS.md");
     let agents = written
-        .replace("stores:\n- ", "stores:\n\n- ")
-        .replace(".\n<!-- /sokf:harness -->", ".\n\n<!-- /sokf:harness -->");
-    assert_eq!(agents.len(), written.len() + 2, "{written}");
+        .replace("stores:\n\n- ", "stores:\n- ")
+        .replace(".\n\n<!-- /sokf:harness -->", ".\n<!-- /sokf:harness -->");
+    assert_eq!(agents.len() + 2, written.len(), "{written}");
     tree.write("AGENTS.md", &agents);
     let skill = tree.read(".claude/skills/sokf/SKILL.md");
     let second = skill
         .find("\n\n  ")
         .expect("an item with a second paragraph");
-    let next = second + skill[second..].find("\n- ").expect("an item after it");
-    let relaid = format!("{}\n{}", &skill[..next], &skill[next..]);
+    let next = second + skill[second..].find("\n\n- ").expect("an item after it");
+    let relaid = format!("{}{}", &skill[..next], &skill[next + 1..]);
     tree.write(".claude/skills/sokf/SKILL.md", &relaid);
     let settings = tree.read(".claude/settings.json");
     let one_line = settings.replace("[\n      \"Bash(sokf *)\"\n    ]", "[\"Bash(sokf *)\"]");
@@ -695,7 +697,7 @@ fn a_stale_part_is_rewritten_and_recorded_again() {
     assert_eq!(parts(&out)[1].verb(), "rewrote");
     assert!(
         tree.read(".claude/skills/sokf/SKILL.md")
-            .contains("# SOKF v0.7")
+            .contains("# SOKF v0.8")
     );
     let record: toml::Table = tree.read(".sokf/harness.toml").parse().unwrap();
     assert_ne!(record["claude"]["skills"], old_value);

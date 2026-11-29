@@ -9,6 +9,7 @@ mod conflicts;
 mod coverage;
 mod current_links;
 mod deprecated;
+mod examples;
 mod frontmatter;
 mod generated;
 pub(crate) mod headings;
@@ -29,13 +30,14 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub use config::{check_config, leftover_packs};
 pub use coverage::{Citation, Citations};
+pub(crate) use examples::examine;
 pub use generated::asset_include;
 pub use host::{SchemaHost, SokfHost, check_against};
 pub use index::check_indexes;
 pub use lifecycle::{derived_dir, placed};
 pub use plans::{capture_plans_of, planned_by};
 pub use tramlines_md::check::{
-    Capture, CheckOutput, Gate, LabelRepair, Placement, Repair, Spot, heading_col, placements,
+    Capture, CheckOutput, LabelRepair, Placement, Repair, Spot, heading_col, placements,
 };
 
 use crate::{
@@ -44,11 +46,11 @@ use crate::{
     model::{CoreFields, KeyEntry, KeyIndex, Query},
 };
 
-/// A `DocView` is what a check sees of a document, a scaffold, or an
+/// A `DocView` is what a check sees of a document, an example, or an
 /// additional file.
 #[derive(Debug, Clone, Copy)]
 pub struct DocView<'a> {
-    /// The file, or the schema for a template or an example.
+    /// The file.
     pub path: &'a RepoPath,
     /// The core fields, or `None` for an additional file.
     pub core: Option<&'a CoreFields>,
@@ -96,14 +98,15 @@ pub struct Ctx<'a> {
     pub keys: &'a KeyIndex,
     /// The knowledge that the checked file belongs to.
     pub knowledge: Option<usize>,
-    /// Whether the checked file is a scaffold. A scaffold turns off every
-    /// rule that depends on the repository.
-    pub scaffold: bool,
+    /// Whether the checked file is an example of a schema, which turns off
+    /// every rule that depends on the repository, because an example
+    /// describes another project.
+    pub example: bool,
 }
 
 impl<'a> Ctx<'a> {
-    /// `new` returns the context of a check of a file in `knowledge`, outside
-    /// any scaffold.
+    /// `new` returns the context of a check of a file in `knowledge` that
+    /// is no example.
     pub fn new(
         model: &'a Model,
         compiled: &'a Compiled,
@@ -117,7 +120,7 @@ impl<'a> Ctx<'a> {
             expected,
             keys,
             knowledge,
-            scaffold: false,
+            example: false,
         }
     }
 }

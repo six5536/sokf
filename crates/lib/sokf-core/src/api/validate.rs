@@ -462,10 +462,19 @@ fn prepare_fix(
     if loaded.full {
         return Ok(None);
     }
+    // A finding at an example belongs to the output of its schema, which
+    // the plan holds to write the example's anchors (EXT-1_AC-10).
     let mut fix_set: BTreeSet<RepoPath> = findings
         .iter()
-        .filter(|f| loaded.model.is_unit(&f.path))
-        .map(|f| f.path.clone())
+        .filter_map(|f| {
+            if loaded.model.is_unit(&f.path) {
+                return Some(f.path.clone());
+            }
+            crate::walk::is_example(&f.path, &loaded.model.tree.roots)
+                .then(|| crate::walk::schema_of_example(&f.path))
+                .flatten()
+                .filter(|s| loaded.model.is_unit(s))
+        })
         .collect();
     // The plan also covers every index that has a finding, because the plan
     // reads those indexes.
@@ -513,11 +522,23 @@ fn prepare_fix(
     // its modification time was too close to the last sync to trust
     // (`RACY_MARGIN`). The plan also loads the files that each of them
     // reads, and reads those files without rewriting them.
+    // A Schema document with a finding is held too, because its guidance
+    // after the fence can hold links and includes that the fix writes the
+    // blocks of (SOKF_SCHEMA_111).
     let held: BTreeSet<RepoPath> = loaded
         .model
         .documents()
         .map(|(_, d)| d.path.clone())
         .chain(loaded.model.additional.iter().map(|a| a.path.clone()))
+        .chain(
+            loaded
+                .model
+                .knowledges
+                .iter()
+                .flat_map(|k| &k.schemas)
+                .filter(|s| s.loaded && fix_set.contains(&s.doc.path))
+                .map(|s| s.doc.path.clone()),
+        )
         .collect();
     admit_closure(&mut loaded.model, &mut loader, cache, &held);
     admit_schemas_for(&mut loaded.model, &mut loader, cache, &held)?;

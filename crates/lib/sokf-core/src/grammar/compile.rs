@@ -1,6 +1,7 @@
 //! `compile_all` checks the schema of every Schema document against the
-//! grammar and turns it into the form that the checks use. It does this once
-//! per run.
+//! grammar and turns it into the form that the checks use, and has the
+//! engine check the examples and the guidance of each schema that compiles.
+//! It does this once per run.
 //!
 //! Check, Fix, and Scaffold share the compiled schemas.
 
@@ -26,16 +27,21 @@ pub struct Compiled {
     /// `schema_document` is the schema that Schema documents follow, compiled
     /// from the grammar's `schema-document` section.
     pub schema_document: SokfSchema,
-    /// `schemas` holds the schema of each Schema document. An entry is `None`
-    /// when the schema doesn't conform to the grammar, or when the run hasn't
-    /// read the document.
+    /// `schemas` holds the schema of each Schema document, which keeps its
+    /// examples and its guidance as the engine checked them. An entry is
+    /// `None` when the schema doesn't conform to the grammar, or when the run
+    /// hasn't read the document.
     pub schemas: Vec<(SchemaRef, Option<SokfSchema>)>,
     /// `texts` holds sokf's own texts, from which each host takes the words
-    /// of a label in the language of a schema, so that a check, a scaffold,
-    /// and a guide give a label the same words (`SOKF_SCHEMA_107`).
+    /// of a label in the language of a schema, so that a check and a
+    /// skeleton give a label the same words (`SOKF_SCHEMA_107`).
     pub texts: Texts,
     /// `problems` holds the findings that compiling the schemas produced.
     pub problems: Vec<Finding>,
+    /// `examined` holds, for each schema that compiled, the findings of the
+    /// engine's check of its examples and its guidance, which lie at the
+    /// examples and at the Schema document.
+    examined: std::collections::HashMap<SchemaRef, Vec<Finding>>,
     /// `done` holds every schema compiled so far, including those that failed.
     done: std::collections::HashSet<SchemaRef>,
     /// `rebased` holds, for each store and each schema that the store
@@ -48,8 +54,12 @@ pub struct Compiled {
 impl Compiled {
     /// `compile_more` compiles every schema that the model has read since the
     /// last call. Those are the schemas that a check looked up for a
-    /// document's type (CACHE-1_AC-25).
+    /// document's type (CACHE-1_AC-25). The engine then checks the examples
+    /// and the guidance of each of them that compiled, before any document
+    /// of its type is checked, so that a finding on a document quotes the
+    /// examples (`SOKF_VALIDATION_10`).
     pub fn compile_more(&mut self, model: &Model) {
+        let mut fresh = Vec::new();
         for (k, knowledge) in model.knowledges.iter().enumerate() {
             for (i, schema) in knowledge.schemas.iter().enumerate() {
                 let r = SchemaRef {
@@ -67,6 +77,9 @@ impl Compiled {
                     &self.regexes,
                     &mut self.problems,
                 );
+                if compiled.is_some() {
+                    fresh.push(r);
+                }
                 match self.schemas.iter_mut().find(|(s, _)| *s == r) {
                     Some(slot) => slot.1 = compiled,
                     None => self.schemas.push((r, compiled)),
@@ -74,7 +87,35 @@ impl Compiled {
                 self.done.insert(r);
             }
         }
+        self.examine(model, &fresh);
         self.rebase_inherited(model);
+    }
+
+    /// `examine` has the engine check the examples and the guidance of each
+    /// schema of `fresh`, and keeps the schema that the check leaves, with
+    /// the check's findings. The host of the check reads the other compiled
+    /// schemas, such as for the language of a schema's labels, so every
+    /// schema of the call is compiled before the first check.
+    fn examine(&mut self, model: &Model, fresh: &[SchemaRef]) {
+        let checked: Vec<(SchemaRef, SokfSchema, Vec<Finding>)> = fresh
+            .iter()
+            .filter_map(|&r| {
+                crate::check::examine(self, model, r).map(|(schema, found)| (r, schema, found))
+            })
+            .collect();
+        for (r, schema, found) in checked {
+            if let Some(slot) = self.schemas.iter_mut().find(|(s, _)| *s == r) {
+                slot.1 = Some(schema);
+            }
+            self.examined.insert(r, found);
+        }
+    }
+
+    /// `examined` returns the findings of the engine's check of the examples
+    /// and the guidance of the schema `r`, which are none for a schema that
+    /// hasn't compiled.
+    pub fn examined(&self, r: SchemaRef) -> &[Finding] {
+        self.examined.get(&r).map_or(&[], Vec::as_slice)
     }
 
     /// `rebase_inherited` adds a rebased copy of each compiled schema that a
@@ -219,6 +260,7 @@ pub fn compile_all(
         schemas: Vec::new(),
         texts,
         problems,
+        examined: std::collections::HashMap::new(),
         done: std::collections::HashSet::new(),
         rebased: std::collections::HashMap::new(),
     };
@@ -298,26 +340,26 @@ mod tests {
         fs::create_dir_all(dir.join("knowledge/schemas")).unwrap();
         fs::write(
             dir.join("knowledge/manifest.sokf.yaml"),
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
+            "sokf: \"0.8\"\nname: k\nscope: test\n",
         )
         .unwrap();
         fs::write(
-            dir.join("knowledge/schemas/note.md"),
+            dir.join("knowledge/schemas/note.schema.md"),
             "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections: []\n````\n",
         )
         .unwrap();
         fs::write(
-            dir.join("knowledge/schemas/bad.md"),
+            dir.join("knowledge/schemas/bad.schema.md"),
             "---\ntype: Schema\nid: schema-bad\n---\n\n````yaml\nbogus: 1\n````\n",
         )
         .unwrap();
         fs::write(
-            dir.join("knowledge/schemas/outside.md"),
+            dir.join("knowledge/schemas/outside.schema.md"),
             "---\ntype: Schema\nid: schema-outside\n---\n\n````yaml\nline-limit: 0\nroot: /elsewhere\nlifecycle:\n  - {key: s, states: [a], path: true}\nfrontmatter:\n  type:\n    const: Issue\nsections: []\n````\n",
         )
         .unwrap();
         fs::write(
-            dir.join("knowledge/schemas/none.md"),
+            dir.join("knowledge/schemas/none.schema.md"),
             "---\ntype: Schema\nid: schema-none\n---\n\nno fence\n",
         )
         .unwrap();

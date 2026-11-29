@@ -10,6 +10,6 @@ mod report;
 mod template;
 pub mod tree;
 
-pub use guide::text as guide;
+pub use guide::{example_line, text as guide};
 pub use report::text;
 pub use template::Template;

@@ -333,7 +333,7 @@ fn an_additional_file_with_markers_has_one_output_for_both_checks() {
     // When the readme's schema changes, the run checks the readme again, and
     // the readme still has one output, which holds the finding about its
     // marker.
-    let schema = "knowledge/schemas/readme.md";
+    let schema = "knowledge/schemas/readme.schema.md";
     let text = tree.read(schema);
     edit(&tree, schema, &format!("{text}\n"));
     let (dirty, _, findings, _) = run(&tree);

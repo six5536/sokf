@@ -303,9 +303,9 @@ fn paths_naming_the_sidecar_move_its_asset_too() {
 #[test]
 fn fix_moves_a_document_outside_its_root_into_the_root() {
     let tree = TempTree::fixture("new");
-    let schema = tree.read("knowledge/schemas/note.md");
+    let schema = tree.read("knowledge/schemas/note.schema.md");
     tree.write(
-        "knowledge/schemas/note.md",
+        "knowledge/schemas/note.schema.md",
         &schema.replacen(
             "line-limit: 40\n",
             "line-limit: 40\nroot: /knowledge/notes\n",
@@ -351,7 +351,7 @@ fn one_fix_writes_the_index_above_a_directory_that_a_move_creates() {
         (true, "knowledge/issues/deferred/bug/issue-001-retry.md"),
     ] {
         let tree = TempTree::fixture("clean");
-        let schema = tree.read("knowledge/schemas/issue.md").replace(
+        let schema = tree.read("knowledge/schemas/issue.schema.md").replace(
             "states: [open, closed], path: true",
             "states: [open, closed, deferred], path: true",
         );
@@ -363,7 +363,54 @@ fn one_fix_writes_the_index_above_a_directory_that_a_move_creates() {
         } else {
             schema
         };
-        tree.write("knowledge/schemas/issue.md", &schema);
+        // The fixture holds the examples of the states open and closed, and
+        // the new state needs its own.
+        tree.write_schema(
+            "knowledge/schemas/issue.schema.md",
+            &schema,
+            &[
+                (
+                    "deferred-bug",
+                    r"---
+type: Issue
+id: issue-001-example
+title: Example
+state: deferred
+kind: bug
+links:
+  - rel: implements
+    to: target-id
+---
+
+# Example
+
+The index writer drops the entry of a moved file.
+
+## Reproduction
+
+1. Move a document with `--fix`.
+",
+                ),
+                (
+                    "deferred-feature",
+                    r"---
+type: Issue
+id: issue-001-example
+title: Example
+state: deferred
+kind: feature
+links:
+  - rel: implements
+    to: target-id
+---
+
+# Example
+
+The index writer drops the entry of a moved file.
+",
+                ),
+            ],
+        );
         if kind_path {
             // Settle the issue in its directory of `kind` before the move
             // under test.

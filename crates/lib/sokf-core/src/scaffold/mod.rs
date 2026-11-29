@@ -8,7 +8,6 @@ mod fill;
 #[cfg(test)]
 mod fixtures;
 mod front;
-mod gate;
 mod place;
 mod seed;
 mod seq;
@@ -18,10 +17,9 @@ mod write;
 
 pub use config::{ConfigChange, register};
 pub use fill::{Identity, bind, fill, identity, title};
-pub use front::{SokfScaffold, link_example, link_text};
-pub use gate::gate;
+pub use front::SokfScaffold;
 pub use place::{Site, asset, place, slugify};
-pub use seed::{Refused, given_states, skeleton, states};
+pub use seed::{given_states, skeleton, states};
 pub use seq::{Where, given_seq, next_seq, render_id, schema_for};
 pub use store::{StoreFiles, store};
 pub use tramlines_md::{

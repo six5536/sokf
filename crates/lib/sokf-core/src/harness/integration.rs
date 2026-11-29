@@ -84,14 +84,13 @@ pub fn hook_command(program: &str) -> String {
 }
 
 /// `instructions` returns the instructions block: sokf's own instructions
-/// alone, which end with a newline.
+/// alone, which end with a blank line. The adapter writes the closing marker
+/// straight after the block, and a Markdown formatter puts a blank line
+/// between a list and the marker, so the blank line keeps the formatter from
+/// changing the block.
 // sokf-implements: CLI-3_AC-71
 pub fn instructions() -> String {
-    let mut out = INSTRUCTIONS.to_string();
-    if !out.ends_with('\n') {
-        out.push('\n');
-    }
-    out
+    format!("{}\n\n", INSTRUCTIONS.trim_end())
 }
 
 /// `integration` returns sokf's integration, with sokf's own instructions
@@ -179,10 +178,10 @@ mod tests {
     // sokf-tests: CLI-3_AC-71
     #[test]
     fn the_block_holds_only_sokfs_own_instructions() {
-        assert_eq!(instructions(), INSTRUCTIONS);
+        assert_eq!(instructions(), format!("{INSTRUCTIONS}\n"));
         assert!(!instructions().contains("<!-- pack:"));
         let i = integration(&BTreeMap::new());
-        assert_eq!(i.instructions_block(), Some(INSTRUCTIONS));
+        assert_eq!(i.instructions_block(), Some(instructions().as_str()));
     }
 
     #[test]
@@ -220,7 +219,7 @@ mod tests {
         assert!(text.contains(&expected), "{text}");
         assert!(text.contains(env!("CARGO_PKG_VERSION")));
         // The body of the skill appears once, unchanged, after the version line.
-        assert_eq!(text.matches("# SOKF v0.7").count(), 1);
+        assert_eq!(text.matches("# SOKF v0.8").count(), 1);
     }
 
     /// `every_file_under_harness_is_listed` checks that the binary embeds

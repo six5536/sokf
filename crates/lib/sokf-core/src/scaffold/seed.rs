@@ -60,43 +60,28 @@ pub fn given_states(
     Ok(out)
 }
 
-/// `Refused` says why no skeleton derives for a new document: the schema
-/// derives no scaffold at the states, whatever the document's values, or the
-/// scaffold with the document's values, such as a title that a paragraph
-/// bound to it can't hold, refuses.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Refused {
-    /// The schema derives no scaffold at the states.
-    Schema(Vec<Refusal>),
-    /// The scaffold with the document's values refuses.
-    Values(Vec<Refusal>),
-}
-
 /// `skeleton` returns the skeleton of a new document of `schema` at
 /// `states`, whose frontmatter holds `values`, such as its id and its title,
 /// with `words`, sokf's texts in the language of the schema: what the schema
 /// prescribes, the values, each lifecycle key with its state, and each
 /// required key left empty, and no example, no guidance, no marker, and no
 /// optional part. A schema has no separate template, so `sokf new` builds
-/// the new document from the schema's rules. The scaffold of the schema
-/// comes first, so that a refusal there names a fault of the schema and not
-/// of the values.
+/// the new document from the schema's rules. It returns the refusals of
+/// the derivation where it can't write a text of its own, such as a title
+/// that a paragraph bound to it can't hold, or where a paragraph or an item
+/// bound to a value refuses it for its inline HTML or a ban of its rule.
 // sokf-implements: CLI-6_AC-1
 // sokf-implements: CLI-6_AC-2
 // sokf-implements: CLI-6_AC-7
-// sokf-implements: CLI-6_AC-16
-// sokf-implements: CLI-6_AC-35
 // sokf-implements: CLI-6_AC-126
 pub fn skeleton(
     schema: &SokfSchema,
     states: &States,
     words: &Words<'_>,
     values: &BTreeMap<String, String>,
-) -> std::result::Result<String, Refused> {
-    let host = SokfScaffold::with_words(schema, words);
-    tramlines_md::derive::derive_one(&schema.core, states, &host).map_err(Refused::Schema)?;
-    let host = SokfScaffold::for_skeleton(schema, words);
-    tramlines_md::derive::skeleton(&schema.core, states, &host, values).map_err(Refused::Values)
+) -> std::result::Result<String, Vec<Refusal>> {
+    let host = SokfScaffold::new(schema, words);
+    tramlines_md::derive::skeleton(&schema.core, states, &host, values)
 }
 
 #[cfg(test)]

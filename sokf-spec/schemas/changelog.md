@@ -5,7 +5,7 @@ title: Changelog Schema
 description: A changelog records the changes to one specification, with one section for each version and the newest version first, and it is part of the specification that it records.
 ---
 
-````yaml
+```yaml
 line-limit: 0
 
 guidance: >
@@ -35,17 +35,17 @@ sections:
       of each version holds its changes.
     blocks:
       - kind: prose
-        example: 'This changelog records the versions of the Plumbing contract, which states what a program can rely on when it sends and receives messages through the plumber.'
+        example: "This changelog records the versions of the Plumbing contract, which states what a program can rely on when it sends and receives messages through the plumber."
       - kind: bullet-list
         guidance: >
           The contents list has one item for each section, in order, and each item links to
           its section's heading, so that a reader sees every version before reading any.
         each:
-          template: '[${}](#${:slug})'
+          template: "[${}](#${:slug})"
           example:
-            - '[Notes](#notes)'
-            - '[0.2](#02)'
-            - '[0.1](#01)'
+            - "[Notes](#notes)"
+            - "[0.2](#02)"
+            - "[0.1](#01)"
   - heading: Notes
     level: 2
     guidance: >
@@ -54,8 +54,8 @@ sections:
       them.
     blocks:
       - kind: prose
-        example: 'Before 1.0, a minor version can break a program that uses the plumber, and its section says how. From 1.0, a minor version only adds to the contract, and only a major version can break compatibility.'
-  - heading: { template: '${v:version}', key: v, example: "0.3" }
+        example: "Before 1.0, a minor version can break a program that uses the plumber, and its section says how. From 1.0, a minor version only adds to the contract, and only a major version can break compatibility."
+  - heading: { template: "${v:version}", key: v, example: "0.3" }
     level: 2
     repeat: true
     guidance: >
@@ -81,13 +81,12 @@ sections:
       - kind: prose
         optional: true
         repeat: true
-        example: 'This version makes one change that can break a program written for 0.2. A program that opens `/mnt/plumb/rules` for writing while another program has it open fails with the error `file already open`.'
+        example: "This version makes one change that can break a program written for 0.2. A program that opens `/mnt/plumb/rules` for writing while another program has it open fails with the error `file already open`."
       - kind: bullet-list
         optional: true
         repeat: true
         guidance: Each item names the changed criterion or section by its key or its heading, and then says what changed. Each further fact about the change has a sentence of its own.
         example:
-          - 'One writer (PLUMB-3): the plumber lets one program at a time open `/mnt/plumb/rules` for writing, so that two writers never mix their rules.'
-          - 'Client (PLUMB-1_AC-3): a `plumb client` action holds the message until the program that it starts opens the port.'
-
-````
+          - "One writer (PLUMB-3): the plumber lets one program at a time open `/mnt/plumb/rules` for writing, so that two writers never mix their rules."
+          - "Client (PLUMB-1_AC-3): a `plumb client` action holds the message until the program that it starts opens the port."
+```

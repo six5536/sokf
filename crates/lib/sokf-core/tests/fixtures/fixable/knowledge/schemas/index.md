@@ -8,8 +8,8 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-decision]: /knowledge/schemas/decision.md
-[sokf:schema-issue]: /knowledge/schemas/issue.md
-[sokf:schema-overview]: /knowledge/schemas/overview.md
-[sokf:schema-readme]: /knowledge/schemas/readme.md
-[sokf:schema-requirement]: /knowledge/schemas/requirement.md
+[sokf:schema-decision]: /knowledge/schemas/decision.schema.md
+[sokf:schema-issue]: /knowledge/schemas/issue.schema.md
+[sokf:schema-overview]: /knowledge/schemas/overview.schema.md
+[sokf:schema-readme]: /knowledge/schemas/readme.schema.md
+[sokf:schema-requirement]: /knowledge/schemas/requirement.schema.md

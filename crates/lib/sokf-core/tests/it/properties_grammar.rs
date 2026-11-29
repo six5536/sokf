@@ -32,16 +32,29 @@ sections:
     blocks:
       - kind: code
         lang: text
-        example: plain
         each:
           lines:
             - select-pattern: '^SEL'
               min: 0
               pattern: 'NEVERMATCHESANYTHING'
-              example: 'SEL NEVERMATCHESANYTHING'
 ````
 ";
 
+/// The example of `PROBE_SCHEMA`.
+const PROBE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Probe
+id: probe-example
+title: Probe example
+---
+
+# Probe example
+
+```text
+```
+",
+)];
 /// `arb_lines` generates the content lines of a fence: some that the guard
 /// selects and some that it doesn't, none of them blank or a fence marker.
 fn arb_lines() -> impl Strategy<Value = Vec<String>> {
@@ -62,7 +75,7 @@ proptest! {
     #[test]
     fn a_guard_governs_its_lines_and_names_them(lines in arb_lines()) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/probe.md", PROBE_SCHEMA);
+        tree.write_schema("knowledge/schemas/probe.schema.md", PROBE_SCHEMA, PROBE_EXAMPLES);
         let body = lines.join("\n");
         let doc = format!(
             "---\ntype: Probe\nid: probe-a\ntitle: Alpha\n---\n\n# Alpha\n\n```text\n{body}\n```\n"
@@ -110,8 +123,7 @@ sections:
         rule-id: criteria
         each:
           format: requirement-ears
-  - heading: { pattern: '^Covered: (?P<k>.+)$', key: k, example: 'Covered: text' }
-    guidance: One section per criterion covered.
+  - heading: { pattern: '^Covered: (?P<k>.+)$', key: k }
     level: 2
     optional: true
     repeat: true
@@ -120,6 +132,22 @@ sections:
 ````
 ";
 
+/// The example of `CAPTURE_SCHEMA`.
+const CAPTURE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Capture
+id: capture-example
+title: Capture example
+---
+
+# Capture example
+
+- PLUMB-4_AC-1 [ubiquitous]: the plumber SHALL queue a message on an open port within 1 ms of the write to `send`.
+
+## <a id="plumb-4_ac-1"></a>Covered: PLUMB-4_AC-1
+"#,
+)];
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(128))]
 
@@ -131,7 +159,7 @@ proptest! {
     fn a_bound_unit_is_captured_or_reported(shapes in prop::collection::vec(any::<bool>(), 1..8)) {
         let tree = TempTree::fixture("clean");
         tree.take_requirement_formats();
-        tree.write("knowledge/schemas/capture.md", CAPTURE_SCHEMA);
+        tree.write_schema("knowledge/schemas/capture.schema.md", CAPTURE_SCHEMA, CAPTURE_EXAMPLES);
         let items: Vec<String> = shapes
             .iter()
             .enumerate()
@@ -185,10 +213,23 @@ sections:
     level: 1
     blocks:
       - kind: bullet-list
-        example: 'One item.'
 ````
 ";
 
+/// The example of `BOLD_SCHEMA`.
+const BOLD_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Bold
+id: bold-example
+title: Bold example
+---
+
+# Bold example
+
+- One item.
+",
+)];
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(128))]
 
@@ -198,7 +239,7 @@ proptest! {
     #[test]
     fn a_prohibition_does_not_read_a_code_span(quoted in prop::collection::vec(any::<bool>(), 1..6)) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/bold.md", BOLD_SCHEMA);
+        tree.write_schema("knowledge/schemas/bold.schema.md", BOLD_SCHEMA, BOLD_EXAMPLES);
         let items: Vec<String> = quoted
             .iter()
             .map(|in_code| {
@@ -251,9 +292,7 @@ sections:
         max: { hard: 1, when-at-limit: 'Put the detail in the list.' }
         each:
           pattern: '^[A-Z][a-z]'
-          example: 'The lead.'
       - kind: blockquote
-        example: 'One quoted line.'
         optional: true
         max: { hard: 1, when-at-limit: 'Put the rest of the reason in the lead.' }
       - kind: prose
@@ -261,10 +300,29 @@ sections:
         each:
           text: CRITERIA
       - kind: bullet-list
-        example: 'One item.'
 ````
 ";
 
+/// The example of `RUN_SCHEMA`.
+const RUN_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Run
+id: run-example
+title: Run example
+---
+
+# Run example
+
+The lead.
+
+> One quoted line.
+
+CRITERIA
+
+- One item.
+",
+)];
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(128))]
 
@@ -275,7 +333,7 @@ proptest! {
     #[test]
     fn dividing_a_run_conserves_its_paragraphs(quote in any::<bool>(), extra in 0usize..3) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/run.md", RUN_SCHEMA);
+        tree.write_schema("knowledge/schemas/run.schema.md", RUN_SCHEMA, RUN_EXAMPLES);
         let mut body = String::from("The lead.\n\n");
         if quote {
             body.push_str("> Why.\n\n");
@@ -322,15 +380,29 @@ sections:
         max: { hard: 2, when-at-limit: 'Fold the rest into the claim.' }
         each:
           pattern: '^ASIDE '
-          example: 'ASIDE one'
       - kind: prose
         max: { hard: 1, when-at-limit: 'Write another claim in a document of its own.' }
         each:
           pattern: '^CLAIM '
-          example: 'CLAIM one'
 ````
 ";
 
+/// The example of `RUN_BOUNDED_SCHEMA`.
+const RUN_BOUNDED_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Bounded
+id: bounded-example
+title: Bounded example
+---
+
+# Bounded example
+
+ASIDE one
+
+CLAIM one
+",
+)];
 /// `REFUSE_KEY_SCHEMA` has two list rules. The first is optional, captures a
 /// key, and accepts no list. The second follows it, accepts every list, and
 /// captures the same key.
@@ -354,17 +426,29 @@ sections:
         each:
           pattern: '^(?P<k>[A-Z]+-\d+): .*NEVER$'
           key: k
-          example: 'REQ-1: NEVER'
           unique: repository
       - kind: bullet-list
         each:
           pattern: '^(?P<k>[A-Z]+-\d+): '
           key: k
-          example: 'REQ-1: one'
           unique: repository
 ````
 ";
 
+/// The example of `REFUSE_KEY_SCHEMA`.
+const REFUSE_KEY_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: RefuseKey
+id: refuse-key-example
+title: Refuse key example
+---
+
+# Refuse key example
+
+- <a id="req-1"></a>REQ-1: one
+"#,
+)];
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(128))]
 
@@ -376,7 +460,7 @@ proptest! {
     #[test]
     fn a_division_the_positions_accept_is_found(leads in 0usize..3, spare in 0usize..3) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/bounded.md", RUN_BOUNDED_SCHEMA);
+        tree.write_schema("knowledge/schemas/bounded.schema.md", RUN_BOUNDED_SCHEMA, RUN_BOUNDED_EXAMPLES);
         let mut body = String::new();
         for i in 0..leads {
             let _ = write!(body, "ASIDE {i}.\n\n");
@@ -409,7 +493,7 @@ proptest! {
     #[test]
     fn a_refusal_leaves_nothing_behind(items in 1usize..4) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/refusekey.md", REFUSE_KEY_SCHEMA);
+        tree.write_schema("knowledge/schemas/refusekey.schema.md", REFUSE_KEY_SCHEMA, REFUSE_KEY_EXAMPLES);
         let mut body = String::new();
         for i in 0..items {
             let _ = writeln!(body, "- <a id=\"ac-{0}\"></a>AC-{0}: item {i}", i + 1);
@@ -445,10 +529,23 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The cache is rebuilt on the next run.
 ````
 ";
 
+/// The example of `GUIDED_SCHEMA`.
+const GUIDED_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Guided
+id: guided-example
+title: Guided example
+---
+
+# Guided example
+
+The cache is rebuilt on the next run.
+",
+)];
 /// `COVERED_SCHEMA` is a schema for a type whose keys a `Stories` document
 /// must cite.
 const COVERED_SCHEMA: &str = r"---
@@ -475,10 +572,23 @@ sections:
           pattern: '^(?P<id>K-\d+): .+$'
           key: id
           unique: knowledge
-          example: 'K-1: a key'
 ````
 ";
 
+/// The example of `COVERED_SCHEMA`.
+const COVERED_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Covered
+id: covered-example
+title: Covered example
+---
+
+# Covered example
+
+- <a id="k-1"></a>K-1: a key
+"#,
+)];
 /// `CITER_SCHEMA` is a schema for the citing type, whose body is free prose.
 const CITER_SCHEMA: &str = r"---
 type: Schema
@@ -497,6 +607,20 @@ sections:
 ````
 ";
 
+/// The example of `CITER_SCHEMA`.
+const CITER_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Stories
+id: stories-example
+title: Stories example
+---
+
+# Stories example
+
+The stories of the example.
+",
+)];
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(64))]
 
@@ -510,8 +634,8 @@ proptest! {
         cited in prop::collection::vec(any::<bool>(), 1..9),
     ) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/covered.md", COVERED_SCHEMA);
-        tree.write("knowledge/schemas/stories.md", CITER_SCHEMA);
+        tree.write_schema("knowledge/schemas/covered.schema.md", COVERED_SCHEMA, COVERED_EXAMPLES);
+        tree.write_schema("knowledge/schemas/stories.schema.md", CITER_SCHEMA, CITER_EXAMPLES);
         let mut lines: Vec<String> = vec![
             "---".into(), "type: Covered".into(), "id: covered-a".into(), "title: Alpha".into(),
             "---".into(), String::new(), "# Alpha".into(), String::new(),
@@ -552,7 +676,7 @@ proptest! {
         in_frontmatter in any::<bool>(),
     ) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/guided.md", GUIDED_SCHEMA);
+        tree.write_schema("knowledge/schemas/guided.schema.md", GUIDED_SCHEMA, GUIDED_EXAMPLES);
         let mut lines: Vec<String> = vec!["---".into(), "type: Guided".into(), "id: guided-a".into()];
         if in_frontmatter {
             lines.push("# sokf:guidance The title a reader searches for.".into());

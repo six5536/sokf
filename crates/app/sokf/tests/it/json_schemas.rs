@@ -64,7 +64,7 @@ fn the_schemas_refuse_a_wrong_shape() {
         ("locate-report.schema.json", r#"[{"id":"a"}]"#),
         (
             "guide-report.schema.json",
-            r#"{"documents":[{"path":"/a.md","type":"T","states":{},"bans":[],"frontmatter":[],"links":[],"sections":[{"heading":"H","level":2,"optional":false,"repeat":false,"blocks":[],"line":1}]}]}"#,
+            r#"{"documents":[{"path":"/a.md","type":"T","states":{},"example":"a.example.md"}]}"#,
         ),
     ] {
         let value: Value = serde_json::from_str(wrong).unwrap();
@@ -170,9 +170,17 @@ fn init_new_and_locate_match_their_schemas() {
     let (stdout, stderr, code) = f.run(&["new", "Issue", "--slug", "x", "--json"]);
     assert_eq!(code, 0, "{stderr}");
     valid("new-report.schema.json", &stdout);
+    f.write(
+        "knowledge/schemas/issue.open-bug.example.md",
+        "---\ntype: Issue\nid: issue-009-y\ntitle: Y\nstate: open\nkind: bug\n---\n\n# Y\n\nThe index writer drops the entry of a moved file.\n\n## Reproduction\n\n1. Move a document with `--fix`.\n",
+    );
     let (stdout, stderr, code) = f.run(&["new", "Issue", "--slug", "x", "--write", "--json"]);
     assert_eq!(code, 0, "{stderr}");
-    valid("new-report.schema.json", &stdout);
+    let value = valid("new-report.schema.json", &stdout);
+    assert_eq!(
+        value["example"],
+        "/knowledge/schemas/issue.open-bug.example.md"
+    );
 
     let f = Fixture::new("assets");
     let (stdout, stderr, code) = f.run(&["locate", "--json", "rates", "album"]);

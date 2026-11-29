@@ -231,12 +231,16 @@ fn a_document_edit_costs_the_change_and_its_dependents() {
 
     // Edit the note schema: the run checks every note, reads the schema and
     // the specs that the notes read, and checks no spec.
-    let schema = "knowledge/schemas/note.md";
+    let schema = "knowledge/schemas/note.schema.md";
     let text = tree.read(schema);
     edit(
         &tree,
         schema,
-        &text.replacen("Reads rule one of spec 1.", "Reads rule two of spec 1.", 1),
+        &text.replacen(
+            "line-limit: 0\n",
+            "line-limit: 0\n# A note reads the specs that it includes.\n",
+            1,
+        ),
     );
     let r = run(&tree);
     assert!(!r.full);
@@ -337,17 +341,17 @@ mod local_only {
             assert!(took.as_secs_f64() < 1.0, "one edit took {took:?}");
         }
         // Edit the schema of the memos, a type that makes up 1% of the
-        // documents: 1,000 memos in a store of 100,000.
+        // documents: 1,000 memos in a store of 100,000. The edit adds a
+        // comment to its fence, which changes the schema's text and none of
+        // its rules.
         let text = tree.read(synthetic::MEMO_SCHEMA_PATH);
-        edit(
-            &tree,
-            synthetic::MEMO_SCHEMA_PATH,
-            &text.replacen(
-                "This memo notes the day's decision.",
-                "This memo notes the week's decision.",
-                1,
-            ),
+        let edited = text.replacen(
+            "line-limit: 0\n",
+            "line-limit: 0\n# A memo stands alone.\n",
+            1,
         );
+        assert_ne!(edited, text, "the edit changes nothing in the memo schema");
+        edit(&tree, synthetic::MEMO_SCHEMA_PATH, &edited);
         let t = Instant::now();
         let r = run(&tree);
         let took = t.elapsed();

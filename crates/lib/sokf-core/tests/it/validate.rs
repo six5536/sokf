@@ -6,6 +6,8 @@ use sokf_core::{CacheMode, InfoLayer, NewOptions, info_formats, new};
 
 use crate::common;
 
+mod examples;
+
 // sokf-tests: CLI-10_AC-1
 #[test]
 fn a_clean_store_has_no_findings() {
@@ -38,7 +40,7 @@ fn manifest_problems_are_reported() {
 }
 
 // sokf-tests: CLI-10_AC-2
-// sokf-tests: CLI-10_AC-6
+// sokf-tests: CLI-10_AC-7
 #[test]
 fn an_earlier_version_says_what_changed() {
     let tree = TempTree::fixture("clean");
@@ -46,21 +48,32 @@ fn an_earlier_version_says_what_changed() {
     let declare = |version: &str| {
         tree.write(
             "knowledge/manifest.sokf.yaml",
-            &manifest.replace("sokf: \"0.7\"", &format!("sokf: \"{version}\"")),
+            &manifest.replace("sokf: \"0.8\"", &format!("sokf: \"{version}\"")),
         );
         error_lines(&tree.validate(false, CacheMode::Off))
     };
-    assert_eq!(
-        declare("0.6"),
-        [
-            "/knowledge/manifest.sokf.yaml:Some(1): the manifest declares sokf `0.6`. This tool implements `0.7`. Version 0.7 changes the schemas: each `max` is a map with its `when-at-limit`, and sokf supplies no line format. Fix the findings on the store's schemas, and then declare `sokf: \"0.7\"`. The changelog lists every change: https://github.com/six5536/sokf/blob/main/sokf-spec/changelog.md#07"
-        ]
-    );
-    for other in ["0.8", "1.0", "0.7.1", "seven"] {
+    // A store more than one version behind also hears of the versions
+    // between.
+    for (earlier, between) in [
+        ("0.7", ""),
+        (
+            "0.6",
+            " The store also needs the changes of each version after `0.6` and before `0.8`.",
+        ),
+    ] {
+        assert_eq!(
+            declare(earlier),
+            [format!(
+                "/knowledge/manifest.sokf.yaml:Some(1): the manifest declares sokf `{earlier}`. This tool implements `0.8`. Version 0.8 renames the files of `schemas/`: each schema is `<name>.schema.md`, such as `issue.schema.md` for `issue.md`, and its examples lie beside it as `<name>.<states>.example.md`. Rename the store's schemas, and then declare `sokf: \"0.8\"`.{between} The changelog lists every change: https://github.com/six5536/sokf/blob/main/sokf-spec/changelog.md#08"
+            )],
+            "{earlier}"
+        );
+    }
+    for other in ["0.9", "1.0", "0.8.1", "seven"] {
         assert_eq!(
             declare(other),
             [format!(
-                "/knowledge/manifest.sokf.yaml:Some(1): the manifest declares sokf `{other}`. This tool implements `0.7`"
+                "/knowledge/manifest.sokf.yaml:Some(1): the manifest declares sokf `{other}`. This tool implements `0.8`"
             )],
             "{other}"
         );
@@ -146,9 +159,10 @@ fn a_crlf_copy_reports_the_same() {
 fn two_roots_are_two_knowledges() {
     let tree = TempTree::fixture("clean");
     tree.add_other_store();
-    tree.write(
-        "other/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        example: Milk, bread, and the good coffee.\n````\n",
+    tree.write_schema(
+        "other/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        examples::OTHER_NOTE,
     );
     // Seen from the first root, a document in the other root is an ordinary
     // repository file: a link by path resolves, but a link by id does not.
@@ -160,38 +174,32 @@ fn two_roots_are_two_knowledges() {
     insta::assert_snapshot!(json(&report));
 }
 
+/// Each example of a schema is checked as a document at the states in its
+/// frontmatter, and a failure lies at the example's line. A `sokf:only`
+/// marker left in an example is reported there too.
 #[test]
 fn examples_are_checked_as_documents_and_may_not_carry_markers() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: state, states: [draft, done] }\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        example: Milk, bread, and the good coffee.\n  - heading: Outcome\n    level: 1\n    guidance: The outcome.\n    only: { state: done }\nexamples:\n  - document: |\n      ---\n      type: Note\n      id: n2\n      state: done\n      ---\n\n      # Note\n\n      Text.\n\n      # Outcome\n\n      Done.\n  - document: |\n      ---\n      type: Note\n      id: n3\n      state: draft\n      ---\n\n      # Wrong\n  - document: |\n      ---\n      type: Note\n      id: n4\n      state: draft\n      ---\n\n      # Note\n\n      <!-- sokf:only state=done -->\n      Text.\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\ndescription: A note.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: state, states: [draft, done] }\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n  - heading: Outcome\n    level: 1\n    only: { state: done }\n````\n",
+        examples::DRAFT_NOTE,
     );
-    let report = tree.validate_paths(&["knowledge/schemas/note.md"], false);
+    let report = tree.validate_paths(&["knowledge/schemas/note.schema.md"], false);
     let messages: Vec<String> = report
         .errors
         .iter()
-        .map(sokf_core::report_message)
+        .map(|f| format!("{}:{}", f.path.file_name(), common::reported(f)))
         .collect();
-    assert!(
-        messages
-            .iter()
-            .any(|m| m.starts_with("example 2 fails: ") && m.ends_with(" (TL_69)")),
-        "{messages:?}"
-    );
-    assert!(
-        messages.iter().any(|m| m.starts_with(
-            "example 3 fails: line 9: [TLMD_10] a `sokf:only` marker belongs in a scaffold"
-        ) && m.ends_with(" (TL_69)")),
-        "{messages:?}"
-    );
-    assert!(
-        !messages.iter().any(|m| m.starts_with("example 1")),
-        "{messages:?}"
-    );
-    assert!(
-        !messages.iter().any(|m| m.starts_with("template")),
-        "{messages:?}"
+    assert_eq!(
+        messages,
+        [
+            "note.done.example.md:0: section `# Outcome` is missing (schema schema-note, section \"Outcome\") (TLMD_18)",
+            "note.done.example.md:12: heading `# Wrong` is not declared (schema schema-note) (TLMD_19)",
+            "note.draft.example.md:10: a `sokf:only` marker is left here: keep the part that it marks where it applies, then delete the line (TLMD_10)",
+        ],
+        "{}",
+        json(&report)
     );
 }
 
@@ -314,9 +322,10 @@ fn the_id_alone_on_a_valid_an_empty_and_a_broken_type() {
     let e = id_only(&tree, "Issue", None).unwrap_err().to_string();
     assert!(e.contains("`--slug` is required"), "{e}");
     // An empty type has no document yet.
-    tree.write(
-        "knowledge/schemas/task.md",
+    tree.write_schema(
+        "knowledge/schemas/task.schema.md",
         "---\ntype: Schema\nid: schema-task\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Task\n  id:\n    template: 'task-${:seq}'\n    seq-width: 4\nsections: []\n````\n",
+        examples::TASK,
     );
     assert_eq!(id_only(&tree, "Task", None).unwrap(), "task-0001");
     let e = id_only(&tree, "Task", Some("x")).unwrap_err().to_string();
@@ -426,12 +435,16 @@ fn a_schema_is_an_include_source() {
     );
 }
 
-const SPEC_SCHEMA: &str = "---\ntype: Schema\nid: schema-spec\ndescription: A spec.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: mode, states: [a, b] }\nfrontmatter:\n  type:\n    const: Spec\nsections:\n  - heading: { from: title }\n    level: 1\n    guidance: d\n    blocks: []\n  - heading: Items\n    level: 2\n    guidance: d\n    blocks:\n      - kind: group\n        repeat: true\n        rule-id: items\n        blocks:\n          - kind: prose\n            example: 'One line of prose.'\n            only: { mode: a }\n            max: { hard: 1, when-at-limit: 'Put the rest in the item''s list.' }\n          - kind: bullet-list\n            each: { pattern: '^(?P<k>[A-Z]+-[0-9]+)', key: k, example: 'X-1 one' }\n  - heading: Details\n    level: 2\n    guidance: d\n    blocks:\n      - kind: bullet-list\n        each: { pattern: '^(?P<k>[A-Z]+-[0-9]+\\.[0-9]+)', key: k, key-derives-from: { rule: items, separator: '.' }, example: 'X-1.1 detail' }\n````\n";
+const SPEC_SCHEMA: &str = "---\ntype: Schema\nid: schema-spec\ndescription: A spec.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: mode, states: [a, b] }\nfrontmatter:\n  type:\n    const: Spec\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks: []\n  - heading: Items\n    level: 2\n    blocks:\n      - kind: group\n        repeat: true\n        rule-id: items\n        blocks:\n          - kind: prose\n            only: { mode: a }\n            max: { hard: 1, when-at-limit: 'Put the rest in the item''s list.' }\n          - kind: bullet-list\n            each: { pattern: '^(?P<k>[A-Z]+-[0-9]+)', key: k }\n  - heading: Details\n    level: 2\n    blocks:\n      - kind: bullet-list\n        each: { pattern: '^(?P<k>[A-Z]+-[0-9]+\\.[0-9]+)', key: k, key-derives-from: { rule: items, separator: '.' } }\n````\n";
 
 #[test]
 fn a_group_rule_id_names_its_captures_and_opens_with_its_first_admitted_block() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/spec.md", SPEC_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/spec.schema.md",
+        SPEC_SCHEMA,
+        examples::SPEC,
+    );
     tree.write(
         "knowledge/spec-a.md",
         "---\ntype: Spec\nid: spec-a\ntitle: A\ndescription: A.\nmode: a\n---\n\n# A\n\n## Items\n\nIntro.\n\n- X-1 one\n\nMore.\n\n- X-2 two\n\n## Details\n\n- X-1.1 detail\n- X-2.1 detail\n",
@@ -456,9 +469,9 @@ fn a_group_rule_id_names_its_captures_and_opens_with_its_first_admitted_block() 
 #[test]
 fn const_on_a_list_key_applies_to_every_element() {
     let tree = TempTree::fixture("clean");
-    let schema = tree.read("knowledge/schemas/issue.md");
+    let schema = tree.read("knowledge/schemas/issue.schema.md");
     tree.write(
-        "knowledge/schemas/issue.md",
+        "knowledge/schemas/issue.schema.md",
         &schema.replace(
             "  id:\n    template: \"issue-${:seq}-${:slug}\"\n",
             "  id:\n    template: \"issue-${:seq}-${:slug}\"\n  labels:\n    list: true\n    const: bug\n    optional: true\n",

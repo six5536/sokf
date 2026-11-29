@@ -12,7 +12,7 @@ pub const STAMPED_MANIFEST_KEYS: &[&str] = &["producer", "generated", "counts"];
 
 /// The version of the format specification that this tool implements.
 // sokf-implements: CLI-10_AC-1
-pub const SOKF_VERSION: &str = "0.7";
+pub const SOKF_VERSION: &str = "0.8";
 
 /// The manifest, as parsed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

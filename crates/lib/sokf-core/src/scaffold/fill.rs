@@ -1,4 +1,4 @@
-//! This module fills a scaffold for `sokf new`. It writes the identity of the
+//! This module fills a skeleton for `sokf new`. It writes the identity of the
 //! new document into the frontmatter, and drops the keys that a new document
 //! must not have. It also rewrites each heading bound to a frontmatter key to
 //! the value of that key.
@@ -7,7 +7,6 @@ use std::fmt::Write as _;
 
 use tramlines_md::derive::derived_title;
 
-use super::gate::continuation_end;
 use crate::{
     Compiled, Error, Locator, Model, RepoPath, Result, Source, Spanned,
     check::{Ctx, check_against, doc_view},
@@ -38,8 +37,10 @@ pub struct Identity {
 /// type whose schema sets a rule for `title` that the author must satisfy,
 /// whether or not the derived title would pass, so that the first word of
 /// the slug can't decide whether `new` asks for a title. The error gives the
-/// schema's example of the title.
-// sokf-implements: CLI-6_AC-66
+/// title of the schema's example at `states`, else of its first example
+/// that passes, as the check of the examples kept it, or else the first of
+/// the rule's choices.
+// sokf-implements: CLI-6_AC-137
 // sokf-implements: CLI-6_AC-67
 pub fn title(
     type_name: &str,
@@ -61,10 +62,11 @@ pub fn title(
     if let Some(fixed) = &rule.const_ {
         return Ok(Some(fixed.clone()));
     }
+    let taken = schema.core.core.taken.at("title", states);
     let example = match (&rule.enum_, &rule.shape) {
-        (Some(choices), _) => rule.example.as_ref().or(choices.first()),
+        (Some(choices), _) => taken.or(choices.first().map(String::as_str)),
         (None, Some(Shape::Template(t))) if !sets_a_rule(&t.segments) => return Ok(None),
-        (None, Some(_)) => rule.example.as_ref(),
+        (None, Some(_)) => taken,
         (None, None) => return Ok(None),
     };
     let such_as = example.map_or(String::new(), |e| format!(", such as `--title \"{e}\"`"));
@@ -110,7 +112,7 @@ pub fn identity(
 /// identity. A `title`, `resource`, or lifecycle key that is absent is
 /// inserted after `id`. `fill` drops the `verified` and `generated` keys,
 /// with their continuation lines. Every other line stays as it is, so that
-/// the comments, the quoting, and the order of the scaffold stay the same,
+/// the comments, the quoting, and the order of the skeleton stay the same,
 /// byte for byte. `fill` writes a value without quotes when YAML parses it
 /// back as the same text, and in double quotes otherwise. A document without
 /// frontmatter gets a new frontmatter block that holds the `id`, the
@@ -228,6 +230,36 @@ fn top_key(line: &str) -> Option<&str> {
     Some(key)
 }
 
+/// `continuation_end` returns the index after the last continuation line of
+/// the frontmatter key on line `i`. The continuation lines are the lines
+/// before `close` that follow the key with a deeper indent, including the
+/// blank lines between them.
+fn continuation_end(lines: &[&str], i: usize, close: usize) -> usize {
+    let own = indent(lines[i]);
+    let mut j = i + 1;
+    while j < close && (lines[j].trim().is_empty() || indent(lines[j]) > own) {
+        if lines[j].trim().is_empty() && !next_deeper(lines, j, close, own) {
+            break;
+        }
+        j += 1;
+    }
+    j
+}
+
+/// `indent` returns the indentation of a frontmatter line.
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+/// `next_deeper` reports whether the next non-blank line from `from` up to
+/// `close` is indented deeper than `own`. When it is, the blank line at
+/// `from` belongs to the key's value.
+fn next_deeper(lines: &[&str], from: usize, close: usize, own: usize) -> bool {
+    (from..close)
+        .find(|&j| !lines[j].trim().is_empty())
+        .is_some_and(|j| indent(lines[j]) > own)
+}
+
 /// `scalar` writes a value as a YAML scalar: without quotes when YAML parses
 /// it back as the same text, and in double quotes otherwise. An empty value,
 /// or one that holds `#`, is always written in double quotes.
@@ -246,13 +278,13 @@ fn scalar(value: &str) -> String {
     }
 }
 
-/// `bind` checks the filled text against the schema as a scaffold, which
-/// allows placeholders, and rewrites the bound headings, paragraphs, and
-/// items of the text to the values of their keys. When the `title` does not
-/// match a pattern in the schema, `bind` returns an error that cites the
-/// schema of the document's type. `bind` ignores
-/// every other finding, because each one reports a placeholder that the
-/// author fills in later.
+/// `bind` checks the filled text against the schema, with the rules that
+/// read the repository turned off as for an example, because the new
+/// document links nothing yet, and rewrites the bound headings, paragraphs,
+/// and items of the text to the values of their keys. When the `title` does
+/// not match a pattern in the schema, `bind` returns an error that cites the
+/// schema of the document's type. `bind` ignores every other finding,
+/// because each one reports a part that the author writes later.
 // sokf-implements: CLI-6_AC-8
 // sokf-implements: CLI-6_AC-36
 // sokf-implements: CLI-6_AC-42
@@ -285,7 +317,7 @@ pub fn bind(
         expected: &expected,
         keys: &keys,
         knowledge,
-        scaffold: true,
+        example: true,
     };
     let out = check_against(
         doc_view(&doc),

@@ -96,7 +96,6 @@ mod tests {
             .map(|(key, states, _)| LifecycleDimension {
                 key: key.to_string(),
                 states: states.iter().map(ToString::to_string).collect(),
-                guidance: None,
                 line: 1,
                 extensions: BTreeMap::default(),
             })

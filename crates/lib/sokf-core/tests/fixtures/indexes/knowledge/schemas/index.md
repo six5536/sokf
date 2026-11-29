@@ -6,6 +6,6 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-glob]: /knowledge/schemas/glob.md
-[sokf:schema-issue]: /knowledge/schemas/issue.md
-[sokf:schema-note]: /knowledge/schemas/note.md
+[sokf:schema-glob]: /knowledge/schemas/glob.schema.md
+[sokf:schema-issue]: /knowledge/schemas/issue.schema.md
+[sokf:schema-note]: /knowledge/schemas/note.schema.md

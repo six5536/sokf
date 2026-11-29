@@ -364,7 +364,7 @@ mod tests {
         for f in [
             "knowledge/manifest.sokf.yaml",
             "knowledge/index.md",
-            "knowledge/schemas/issue.md",
+            "knowledge/schemas/issue.schema.md",
             "knowledge/sub/a.md",
             "knowledge/sub/ignored.md",
             "knowledge/notes.txt",
@@ -406,7 +406,7 @@ mod tests {
                 "/knowledge/index.md",
                 "/knowledge/manifest.sokf.yaml",
                 "/knowledge/notes.txt",
-                "/knowledge/schemas/issue.md",
+                "/knowledge/schemas/issue.schema.md",
                 "/knowledge/sub/a.md",
                 "/knowledge/sub/ignored.md",
             ]
@@ -419,7 +419,7 @@ mod tests {
                 .kind
         };
         assert_eq!(kind("/knowledge/manifest.sokf.yaml"), FileKind::Manifest);
-        assert_eq!(kind("/knowledge/schemas/issue.md"), FileKind::Schema);
+        assert_eq!(kind("/knowledge/schemas/issue.schema.md"), FileKind::Schema);
         assert_eq!(kind("/knowledge/sub/a.md"), FileKind::Document);
         assert_eq!(kind("/knowledge/index.md"), FileKind::Index);
         assert_eq!(kind("/README.md"), FileKind::Candidate);

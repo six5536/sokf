@@ -107,7 +107,7 @@ pub struct Source {
 }
 
 impl Source {
-    /// `from_text` builds a source from text, for tests and scaffolds, and
+    /// `from_text` builds a source from text, for tests and skeletons, and
     /// derives the key from the text alone.
     pub fn from_text(path: RepoPath, raw: &str) -> Self {
         let eol = LineEnding::detect(raw);

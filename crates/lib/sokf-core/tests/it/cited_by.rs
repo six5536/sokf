@@ -36,7 +36,6 @@ sections:
           pattern: '^(?P<id>C-\d+): .+$'
           key: id
           unique: knowledge
-          example: 'C-1: it works'
 ````
 ";
 
@@ -57,6 +56,138 @@ sections:
     level: 1
 ````
 ";
+
+/// The example of `STORIES_SCHEMA`.
+pub(crate) const STORIES_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Stories
+id: stories-example
+title: Stories example
+---
+
+# Stories example
+
+The stories of the example.
+",
+)];
+
+/// The examples of `CONTRACT_SCHEMA`, one for each combination of its states.
+const CONTRACT_EXAMPLES: crate::common::Examples = &[
+    (
+        "public",
+        r#"---
+type: Contract
+id: contract-example
+title: Contract example
+scope: public
+---
+
+# Contract example
+
+- <a id="c-1"></a>C-1: it works
+"#,
+    ),
+    (
+        "internal",
+        r#"---
+type: Contract
+id: contract-example
+title: Contract example
+scope: internal
+---
+
+# Contract example
+
+- <a id="c-1"></a>C-1: it works
+"#,
+    ),
+];
+
+/// The example of the schema of designs with a section of parts.
+const DESIGN_WITH_PARTS_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Design
+id: design-example
+title: Design example
+---
+
+# Design example
+
+The design of the example.
+
+## Parts
+
+The parts of the design.
+",
+)];
+
+/// The example of the schemas of maps that hold a title alone.
+const MAP_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Map
+id: map-example
+title: Map example
+---
+
+# Map example
+
+The map of the example.
+",
+)];
+
+/// The example of the schema of notes that cite each other's terms.
+const NOTE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Note
+id: note-example
+title: Note example
+---
+
+# Note example
+
+- <a id="t-1"></a>T-1: a term
+
+The terms of the note.
+"#,
+)];
+
+/// The example of the schemas of designs that hold a title alone.
+const DESIGN_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Design
+id: design-example
+title: Design example
+---
+
+# Design example
+
+The design of the example.
+",
+)];
+
+/// The example of the schema of maps whose flows a story realises.
+const MAP_WITH_FLOWS_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Map
+id: map-example
+title: Map example
+---
+
+# Map example
+
+The map of the example.
+
+## <a id="1"></a>Flow 1
+
+The first flow.
+"#,
+)];
 
 fn contract(id: &str, scope: &str, criteria: &[&str]) -> String {
     let items: Vec<String> = criteria
@@ -89,8 +220,16 @@ fn messages(tree: &TempTree, file: &str) -> Vec<String> {
 #[test]
 fn an_uncited_key_is_reported_at_its_line_and_a_cited_one_is_not() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1", "C-2"]),
@@ -114,8 +253,16 @@ fn an_uncited_key_is_reported_at_its_line_and_a_cited_one_is_not() {
 #[test]
 fn only_exempts_a_document_the_entry_does_not_admit() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "internal", &["C-1", "C-2"]),
@@ -128,13 +275,15 @@ fn only_exempts_a_document_the_entry_does_not_admit() {
 #[test]
 fn an_uncited_document_is_reported_with_no_line_and_a_part_cites_the_whole() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/design.md",
+    tree.write_schema(
+        "knowledge/schemas/design.schema.md",
         "---\ntype: Schema\nid: schema-design\ndescription: A design the map asks for.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Design\ncited-by:\n  - from-type: Map\nsections:\n  - heading: { from: title }\n    level: 1\n  - heading: Parts\n    level: 2\n````\n",
+        DESIGN_WITH_PARTS_EXAMPLES,
     );
-    tree.write(
-        "knowledge/schemas/big-picture.md",
+    tree.write_schema(
+        "knowledge/schemas/big-picture.schema.md",
         "---\ntype: Schema\nid: schema-big-picture\ndescription: The map.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Map\nsections:\n  - heading: { from: title }\n    level: 1\n````\n",
+        MAP_EXAMPLES,
     );
     for id in ["design-a", "design-b"] {
         tree.write(
@@ -176,10 +325,18 @@ fn a_citation_from_another_store_counts() {
     );
     tree.write(
         "other/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: other\nscope: test\ndescription: Another store.\n",
+        "sokf: \"0.8\"\nname: other\nscope: test\ndescription: Another store.\n",
     );
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("other/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "other/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1"]),
@@ -195,8 +352,16 @@ fn a_citation_from_another_store_counts() {
 #[test]
 fn included_text_does_not_cite() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1"]),
@@ -221,9 +386,10 @@ fn included_text_does_not_cite() {
 #[test]
 fn a_self_citation_does_not_count_and_another_document_of_the_type_does() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\ndescription: Notes that cite each other's terms.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\ncited-by:\n  - from-type: Note\n    keys: terms\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        rule-id: terms\n        each:\n          pattern: '^(?P<t>T-\\d+): .+$'\n          key: t\n          unique: knowledge\n          example: 'T-1: a term'\n      - kind: prose\n        min: 0\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\ndescription: Notes that cite each other's terms.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\ncited-by:\n  - from-type: Note\n    keys: terms\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        rule-id: terms\n        each:\n          pattern: '^(?P<t>T-\\d+): .+$'\n          key: t\n          unique: knowledge\n      - kind: prose\n        min: 0\n````\n",
+        NOTE_EXAMPLES,
     );
     tree.write(
         "knowledge/note-a.md",
@@ -247,8 +413,16 @@ fn a_self_citation_does_not_count_and_another_document_of_the_type_does() {
 #[test]
 fn a_citing_document_with_errors_still_cites() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1"]),
@@ -276,7 +450,11 @@ fn a_citing_document_with_errors_still_cites() {
 #[test]
 fn a_document_whose_type_has_no_schema_still_cites() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1"]),
@@ -294,14 +472,19 @@ fn a_document_whose_type_has_no_schema_still_cites() {
 #[test]
 fn the_entry_severity_puts_the_finding_among_the_warnings() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/contract.md",
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
         &CONTRACT_SCHEMA.replace(
             "    keys: criteria\n",
             "    keys: criteria\n    severity: warn\n",
         ),
+        CONTRACT_EXAMPLES,
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1"]),
@@ -318,14 +501,19 @@ fn the_entry_severity_puts_the_finding_among_the_warnings() {
 #[test]
 fn the_entry_message_follows_the_text_of_each_key_finding() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/contract.md",
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
         &CONTRACT_SCHEMA.replace(
             "    keys: criteria\n",
             "    keys: criteria\n    message: A story that a criterion delivers links the criterion.\n",
         ),
+        CONTRACT_EXAMPLES,
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1", "C-2"]),
@@ -355,9 +543,10 @@ fn the_entry_message_follows_the_text_of_each_key_finding() {
 #[test]
 fn each_document_finding_carries_only_its_own_entry_message() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/design.md",
+    tree.write_schema(
+        "knowledge/schemas/design.schema.md",
         "---\ntype: Schema\nid: schema-design\ndescription: A design that the map and a story ask for.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Design\ncited-by:\n  - from-type: Map\n    message: The map links each design of the project.\n  - from-type: Stories\nsections:\n  - heading: { from: title }\n    level: 1\n````\n",
+        DESIGN_EXAMPLES,
     );
     tree.write(
         "knowledge/design-a.md",
@@ -382,11 +571,16 @@ fn each_document_finding_carries_only_its_own_entry_message() {
 #[test]
 fn a_section_rule_id_covers_its_heading_keys() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/big-picture.md",
-        "---\ntype: Schema\nid: schema-big-picture\ndescription: Flows a story realises.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Map\ncited-by:\n  - from-type: Stories\n    keys: flows\nsections:\n  - heading: { from: title }\n    level: 1\n  - heading: { template: 'Flow ${n:int}', key: n, unique: knowledge, example: Flow 1 }\n    level: 2\n    repeat: true\n    rule-id: flows\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/big-picture.schema.md",
+        "---\ntype: Schema\nid: schema-big-picture\ndescription: Flows a story realises.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Map\ncited-by:\n  - from-type: Stories\n    keys: flows\nsections:\n  - heading: { from: title }\n    level: 1\n  - heading: { template: 'Flow ${n:int}', key: n, unique: knowledge }\n    level: 2\n    repeat: true\n    rule-id: flows\n````\n",
+        MAP_WITH_FLOWS_EXAMPLES,
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/map.md",
         "---\ntype: Map\nid: map\ntitle: Map\n---\n\n# Map\n\nProse.\n\n## Flow 1\n\nProse.\n\n## Flow 2\n\nProse.\n",
@@ -411,14 +605,20 @@ fn a_section_rule_id_covers_its_heading_keys() {
 #[test]
 fn any_of_the_listed_types_cites() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/contract.md",
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
         &CONTRACT_SCHEMA.replace("from-type: Stories", "from-type: [Stories, Map]"),
+        CONTRACT_EXAMPLES,
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
-    tree.write(
-        "knowledge/schemas/big-picture.md",
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/big-picture.schema.md",
         "---\ntype: Schema\nid: schema-big-picture\ndescription: The map.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Map\nsections:\n  - heading: { from: title }\n    level: 1\n````\n",
+        MAP_EXAMPLES,
     );
     tree.write(
         "knowledge/contract-a.md",
@@ -443,8 +643,16 @@ fn any_of_the_listed_types_cites() {
 #[test]
 fn a_contract_checked_again_for_its_citations_keeps_its_keys() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-a.md",
         &contract("contract-a", "public", &["C-1", "C-2"]),
@@ -481,13 +689,15 @@ fn a_contract_checked_again_for_its_citations_keeps_its_keys() {
 #[test]
 fn a_new_citing_document_clears_the_warning_through_the_cache() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/design.md",
+    tree.write_schema(
+        "knowledge/schemas/design.schema.md",
         "---\ntype: Schema\nid: schema-design\ndescription: A design the map asks for.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Design\ncited-by:\n  - from-type: Map\n    severity: warn\nsections:\n  - heading: { from: title }\n    level: 1\n````\n",
+        DESIGN_EXAMPLES,
     );
-    tree.write(
-        "knowledge/schemas/big-picture.md",
+    tree.write_schema(
+        "knowledge/schemas/big-picture.schema.md",
         "---\ntype: Schema\nid: schema-big-picture\ndescription: The map.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Map\nsections:\n  - heading: { from: title }\n    level: 1\n````\n",
+        MAP_EXAMPLES,
     );
     tree.write(
         "knowledge/design-a.md",

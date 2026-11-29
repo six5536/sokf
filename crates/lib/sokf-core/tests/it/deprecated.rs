@@ -37,20 +37,44 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The text of the page.
       - kind: include
         optional: true
-        example: |
-          <!-- sokf:include page-x -->
-          <!-- /sokf:include -->
   - heading: Part
     level: 2
     optional: true
     blocks:
       - kind: prose
-        example: A part of the text.
 ````
 ";
+
+/// The example of `PAGE_SCHEMA`.
+const PAGE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Page
+id: page-example
+title: Page example
+links:
+  - rel: supersedes
+    to: target-id
+  - rel: superseded-by
+    to: target-id
+  - rel: relates-to
+    to: target-id
+---
+
+# Page example
+
+The text of the page.
+
+<!-- sokf:include page-x -->
+<!-- /sokf:include -->
+
+## Part
+
+A part of the text.
+",
+)];
 
 /// The schema of a record. Every record is archived.
 const RECORD_SCHEMA: &str = r"---
@@ -70,9 +94,23 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The work of the record.
 ````
 ";
+
+/// The example of `RECORD_SCHEMA`.
+const RECORD_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Record
+id: record-example
+title: Record example
+---
+
+# Record example
+
+The work of the record.
+",
+)];
 
 /// `page` returns a page with the frontmatter lines `extra` and the body
 /// `body`.
@@ -127,8 +165,16 @@ fn user_page(lead: &str) -> String {
 /// page that cite it, and fixes the tree.
 fn tree() -> TempTree {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/page.md", PAGE_SCHEMA);
-    tree.write("knowledge/schemas/record.md", RECORD_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        PAGE_SCHEMA,
+        PAGE_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/record.schema.md",
+        RECORD_SCHEMA,
+        RECORD_EXAMPLES,
+    );
     tree.write("knowledge/page-old.md", &old_page());
     tree.write("knowledge/page-new.md", &new_page());
     tree.write("knowledge/page-user.md", &user_page(""));
@@ -495,7 +541,7 @@ fn a_deprecated_document_that_names_itself_is_no_replacement() {
 fn a_replacement_in_another_store_is_named_with_its_store() {
     let tree = tree();
     tree.add_other_store();
-    tree.write("other/schemas/page.md", PAGE_SCHEMA);
+    tree.write_schema("other/schemas/page.schema.md", PAGE_SCHEMA, PAGE_EXAMPLES);
     tree.write(
         "other/page-new.md",
         &page("page-new", "", "This page replaces the old page."),

@@ -20,7 +20,7 @@ use crate::common;
 /// admits only those two relationships. `demand_markers` also makes the
 /// issue schema admit no marker.
 fn demand_markers(tree: &TempTree) {
-    let rel = "knowledge/schemas/requirement.md";
+    let rel = "knowledge/schemas/requirement.schema.md";
     let text = tree.read(rel)
         .replace(
             "each: { format: requirement-ears, unique: repository,",
@@ -31,7 +31,7 @@ fn demand_markers(tree: &TempTree) {
             "    const: Requirement\ncited-by:\n  - from-marker: implements\n    keys: criteria\n    severity: warn\n  - from-marker: tests\nmarkers: [implements, tests]\n",
         );
     tree.write(rel, &text);
-    let rel = "knowledge/schemas/issue.md";
+    let rel = "knowledge/schemas/issue.schema.md";
     let text = tree
         .read(rel)
         .replace("line-limit: 200\n", "line-limit: 200\nmarkers: []\n");
@@ -192,7 +192,7 @@ fn with_markers_off_no_marker_entry_is_judged_and_the_schema_warns() {
         .collect();
     assert_eq!(off.len(), 1, "{warnings:#?}");
     assert!(
-        off[0].starts_with("/knowledge/schemas/requirement.md:"),
+        off[0].starts_with("/knowledge/schemas/requirement.schema.md:"),
         "{off:?}"
     );
 }

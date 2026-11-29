@@ -51,10 +51,10 @@ fn write_tree(docs: &[Doc]) -> TempTree {
     let tree = TempTree::empty("index-prop");
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: Store\nscope: test\n",
+        "sokf: \"0.8\"\nname: Store\nscope: test\n",
     );
     tree.write(
-        "knowledge/schemas/note.md",
+        "knowledge/schemas/note.schema.md",
         "---\ntype: Schema\nid: schema-note\ntitle: Note\n---\n\n````yaml\n````\n",
     );
     tree.write("knowledge/sub/notes.txt", "not listed\n");
@@ -146,7 +146,7 @@ proptest! {
                 }
             }
             if *dir == "/knowledge/schemas" {
-                entries.push(("/knowledge/schemas/note.md".into(), "- [Note][sokf:schema-note]".into(), Some(DefinitionEntry { label: "sokf:schema-note".into(), path: RepoPath::parse("/knowledge/schemas/note.md").unwrap(), slug: None })));
+                entries.push(("/knowledge/schemas/note.schema.md".into(), "- [Note][sokf:schema-note]".into(), Some(DefinitionEntry { label: "sokf:schema-note".into(), path: RepoPath::parse("/knowledge/schemas/note.schema.md").unwrap(), slug: None })));
             }
             for child in &dirs {
                 if child.strip_prefix(&dir_prefix).is_some_and(|rest| !rest.contains('/')) {

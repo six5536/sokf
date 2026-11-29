@@ -66,7 +66,7 @@ fn a_file_that_leaves_an_additional_files_glob_loses_its_edges() {
     common::age(tree.dir(), 10);
     let starts: &[&[&str]] = &[&["src/main.rs"], &["README.md"]];
     same(&tree, starts, "before");
-    let schema = "knowledge/schemas/readme.md";
+    let schema = "knowledge/schemas/readme.schema.md";
     let text = tree.read(schema);
     tree.write(
         schema,

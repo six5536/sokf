@@ -30,7 +30,7 @@ pub fn check(
     locator: &Locator,
     out: &mut CheckOutput,
 ) {
-    if ctx.scaffold || schema.unit_types.is_empty() {
+    if ctx.example || schema.unit_types.is_empty() {
         return;
     }
     let Some(k) = ctx.knowledge else {

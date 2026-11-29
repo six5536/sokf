@@ -168,10 +168,12 @@ impl Document {
 }
 
 /// A `SchemaDocument` is a schema document together with the schema it holds,
-/// parsed as YAML. When the run has not read the schema file, it is instead a
-/// placeholder that the run builds from the store's record. The placeholder
-/// holds the id, the `type` const, and the globs, but no text. It stays a
-/// placeholder until a check needs the compiled schema (CACHE-1_AC-25).
+/// parsed as YAML, the guidance that follows the schema's fence, and the
+/// paths of the schema's examples. When the run has not read the schema file,
+/// it is instead a placeholder that the run builds from the store's record.
+/// The placeholder holds the id, the `type` const, the globs, and the
+/// examples, but no text. It stays a placeholder until a check needs the
+/// compiled schema (CACHE-1_AC-25).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SchemaDocument {
     /// The document, or a placeholder with no text when the run has not
@@ -197,6 +199,24 @@ pub struct SchemaDocument {
     /// Whether the run read the file. It is false for a placeholder from the
     /// store.
     pub loaded: bool,
+    /// The line that closes the schema's fence, when the body has a fence.
+    pub fence_end: Option<usize>,
+    /// The schema's guidance: the body after the line that closes the fence,
+    /// when it holds more than whitespace (`SOKF_SCHEMA_111`).
+    pub guidance: Option<Guidance>,
+    /// The paths of the schema's examples, which the build pairs with the
+    /// schema from the walk (`SOKF_FORMAT_260`).
+    pub examples: Vec<RepoPath>,
+}
+
+/// A `Guidance` is the Markdown that follows the fence of a Schema document,
+/// with the line where it starts in the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Guidance {
+    /// The text, from the line after the fence to the end of the file.
+    pub text: String,
+    /// The line where the text starts.
+    pub line: usize,
 }
 
 impl SchemaDocument {
@@ -231,15 +251,24 @@ impl SchemaDocument {
             uses: meta.uses,
             archived: meta.archived,
             loaded: false,
+            fence_end: None,
+            guidance: None,
+            examples: Vec::new(),
         }
     }
 
     /// `new` extracts the schema from the YAML fence of a parsed schema
-    /// document, and records why the schema is absent when it is.
+    /// document, and records why the schema is absent when it is. It keeps
+    /// the body after the line that closes the fence as the schema's
+    /// guidance.
+    // sokf-implements: SOKF_SCHEMA_111
+    // sokf-implements: FORMAT-6_AC-8
     pub fn new(doc: Document) -> Self {
         let mut schema_yaml = None;
         let mut schema_problem = None;
         let fence = doc.body.blocks.iter().find(|b| b.kind == BlockKind::Code);
+        let fence_end = fence.map(|b| b.end_line);
+        let guidance = fence_end.and_then(|end| guidance_after(&doc.source.text, end));
         match fence {
             Some(block) => {
                 let text = block.units.first().map_or("", |u| u.text.as_str());
@@ -278,7 +307,13 @@ impl SchemaDocument {
             .and_then(|f| f.get("type"))
             .and_then(|t| t.get("const"))
             .and_then(Spanned::scalar_text);
-        let uses = crate::grammar::schema_uses(&doc.source.text);
+        // The guidance after the fence can quote a placeholder or a
+        // `format:` key without the schema using it, so only the head
+        // counts (CACHE-1_AC-17).
+        let head_text = fence_end.map_or(doc.source.text.as_str(), |end| {
+            &doc.source.text[..cut_after(&doc.source.text, end)]
+        });
+        let uses = crate::grammar::schema_uses(head_text);
         let archived = schema_yaml
             .as_ref()
             .map(super::Archived::of_schema)
@@ -293,23 +328,82 @@ impl SchemaDocument {
             uses,
             archived,
             loaded: true,
+            fence_end,
+            guidance,
+            examples: Vec::new(),
         }
     }
 
-    /// `id` returns the schema's `id`, or its file name without `.md` when it
-    /// has no `id`.
+    /// `head` returns the part of the Schema document that `schema-document`
+    /// governs: the file cut after the line that closes its fence, or the
+    /// whole file where the body has no fence. The cut keeps the lines of the
+    /// file, so each finding on the head lies at its line in the file
+    /// (`SOKF_SCHEMA_15`).
+    // sokf-implements: SOKF_SCHEMA_15
+    pub fn head(&self) -> Document {
+        let Some(end) = self.fence_end else {
+            return self.doc.clone();
+        };
+        let text = &self.doc.source.text;
+        let source = Source::from_text(self.doc.path.clone(), &text[..cut_after(text, end)]);
+        let parsed = parse_source(&source, ParseMode::Document);
+        Document::new(source, parsed)
+    }
+
+    /// `guidance_text` returns the schema's guidance up to the definition
+    /// block at the end of the file, with the line where it starts, or
+    /// `None` where nothing but whitespace remains, so that a schema whose
+    /// body ends with its fence and its definition block has no guidance.
+    // sokf-implements: SOKF_SCHEMA_111
+    pub fn guidance_text(&self) -> Option<(usize, String)> {
+        let guidance = self.guidance.as_ref()?;
+        // The definition block starts at its marker, a line of the file, and
+        // the guidance at a line of its own, so the guidance keeps the lines
+        // before the marker.
+        let keep = self
+            .doc
+            .segments
+            .definition
+            .as_ref()
+            .map_or(usize::MAX, |d| d.line.saturating_sub(guidance.line));
+        let text: String = guidance.text.split_inclusive('\n').take(keep).collect();
+        (!text.trim().is_empty()).then_some((guidance.line, text))
+    }
+
+    /// `id` returns the schema's `id`, or else its file name without
+    /// `.schema.md`, or without `.md` for a file of another name.
     pub fn id(&self) -> String {
         self.doc.id().map_or_else(
             || {
-                self.doc
-                    .path
-                    .file_name()
-                    .trim_end_matches(".md")
+                let name = self.doc.path.file_name();
+                crate::walk::schema_name(&self.doc.path)
+                    .unwrap_or_else(|| name.trim_end_matches(".md"))
                     .to_string()
             },
             str::to_string,
         )
     }
+}
+
+/// `cut_after` returns the byte offset in `text` just after the line `line`,
+/// counted from one, or the length of `text` where it has no such line.
+fn cut_after(text: &str, line: usize) -> usize {
+    line.checked_sub(1)
+        .and_then(|n| text.match_indices('\n').nth(n))
+        .map_or(text.len(), |(i, _)| i + 1)
+}
+
+/// `guidance_after` returns the text of `text` after the line `end`, with the
+/// line where it starts, or `None` where only whitespace follows the line.
+fn guidance_after(text: &str, end: usize) -> Option<Guidance> {
+    let rest = &text[cut_after(text, end)..];
+    if rest.trim().is_empty() {
+        return None;
+    }
+    Some(Guidance {
+        text: rest.to_string(),
+        line: end + 1,
+    })
 }
 
 /// A `SchemaRef` identifies a schema by its knowledge and its index in that
@@ -384,7 +478,7 @@ mod tests {
     use super::*;
 
     fn src(text: &str) -> Source {
-        Source::from_text(RepoPath::parse("/k/schemas/s.md").unwrap(), text)
+        Source::from_text(RepoPath::parse("/k/schemas/s.schema.md").unwrap(), text)
     }
 
     #[test]
@@ -434,6 +528,39 @@ mod tests {
         assert_ne!(renamed.visible_hash(), full.visible_hash());
         let reheaded = doc(&text.replacen("# T\n", "# U\n", 1));
         assert_ne!(reheaded.visible_hash(), full.visible_hash());
+    }
+
+    // sokf-tests: SOKF_SCHEMA_111
+    // sokf-tests: SOKF_SCHEMA_15
+    #[test]
+    fn a_schema_keeps_its_guidance_apart_from_its_head() {
+        let s = src(
+            "---\ntype: Schema\nid: schema-x\n---\n\n````yaml\nfrontmatter:\n  id:\n    template: \"x-${:seq}\"\n````\n\n# X\n\nIds read `x-${:slug}`, as `format: ears` reads.\n",
+        );
+        let schema = SchemaDocument::new(Document::new(
+            s.clone(),
+            parse_source(&s, ParseMode::Document),
+        ));
+        assert_eq!(schema.fence_end, Some(10));
+        let guidance = schema.guidance.as_ref().unwrap();
+        assert_eq!(guidance.line, 11);
+        assert_eq!(
+            guidance.text,
+            "\n# X\n\nIds read `x-${:slug}`, as `format: ears` reads.\n"
+        );
+        let head = schema.head();
+        assert_eq!(head.line_count(), 10);
+        assert!(head.source.text.ends_with("````\n"));
+        // The guidance quotes a placeholder and a format that the schema
+        // doesn't use.
+        assert_eq!(schema.uses, vec!["t:seq"]);
+        let bare = src("---\ntype: Schema\nid: schema-x\n---\n\n````yaml\nline-limit: 0\n````\n");
+        let schema = SchemaDocument::new(Document::new(
+            bare.clone(),
+            parse_source(&bare, ParseMode::Document),
+        ));
+        assert!(schema.guidance.is_none());
+        assert_eq!(schema.head().source.text, bare.text);
     }
 
     #[test]

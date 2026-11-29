@@ -14,14 +14,12 @@ pub(super) fn schema() -> SokfSchema {
         LifecycleDimension {
             key: "state".into(),
             states: vec!["open".into(), "closed".into()],
-            guidance: None,
             line: 1,
             extensions: BTreeMap::default(),
         },
         LifecycleDimension {
             key: "kind".into(),
             states: vec!["bug".into(), "feature".into()],
-            guidance: None,
             line: 2,
             extensions: BTreeMap::default(),
         },

@@ -84,19 +84,35 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: What this specification covers.
   - heading: Rules
     level: 2
-    guidance: Write one rule per item, each with its key.
     blocks:
       - kind: bullet-list
         each:
           pattern: '^(?P<key>SPEC-\d+_R-\d+): .+$'
           key: key
           unique: knowledge
-          example: 'SPEC-1_R-1: the reader SHALL find rule one of spec 1.'
 ````
 ";
+
+/// The example of `SPEC_SCHEMA`.
+const SPEC_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Spec
+id: spec-example
+title: Spec example
+---
+
+# Spec example
+
+What this specification covers.
+
+## Rules
+
+- <a id="spec-1_r-1"></a>SPEC-1_R-1: the reader SHALL find rule one of spec 1.
+"#,
+)];
 
 const NOTE_SCHEMA: &str = r"---
 type: Schema
@@ -113,27 +129,42 @@ frontmatter:
 links:
   - rel: references
     min: 0
-    guidance: Link to the specs that the note reads.
 sections:
   - heading: { from: title }
     level: 1
     blocks:
       - kind: prose
         repeat: true
-        example: Reads rule one of spec 1.
       - kind: include
         repeat: true
-        guidance: Include a spec by its id.
-        example: |
-          <!-- sokf:include spec-1 -->
-          <!-- /sokf:include -->
 ````
 ";
 
-/// `MEMO_SCHEMA_PATH` is the path of the memo schema, `memo.md`. A test
+/// The example of `NOTE_SCHEMA`.
+const NOTE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Note
+id: note-example
+title: Note example
+links:
+  - rel: references
+    to: target-id
+---
+
+# Note example
+
+Reads rule one of spec 1.
+
+<!-- sokf:include spec-1 -->
+<!-- /sokf:include -->
+",
+)];
+
+/// `MEMO_SCHEMA_PATH` is the path of the memo schema, `memo.schema.md`. A test
 /// edits this file to measure what an edit to the schema of a small type
 /// costs.
-pub const MEMO_SCHEMA_PATH: &str = "knowledge/schemas/memo.md";
+pub const MEMO_SCHEMA_PATH: &str = "knowledge/schemas/memo.schema.md";
 
 const MEMO_SCHEMA: &str = r"---
 type: Schema
@@ -152,9 +183,23 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: This memo notes the day's decision.
 ````
 ";
+
+/// The example of `MEMO_SCHEMA`.
+const MEMO_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Memo
+id: memo-example
+title: Memo example
+---
+
+# Memo example
+
+This memo notes the day's decision.
+",
+)];
 
 /// `Rng` is a deterministic xorshift generator, so the same seed always
 /// gives the same store.
@@ -181,11 +226,19 @@ impl Rng {
 pub fn write(tree: &TempTree, shape: &Shape) -> Synthetic {
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: synthetic\nscope: test\ndescription: A synthetic store.\n",
+        "sokf: \"0.8\"\nname: synthetic\nscope: test\ndescription: A synthetic store.\n",
     );
-    tree.write("knowledge/schemas/spec.md", SPEC_SCHEMA);
-    tree.write("knowledge/schemas/note.md", NOTE_SCHEMA);
-    tree.write(MEMO_SCHEMA_PATH, MEMO_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/spec.schema.md",
+        SPEC_SCHEMA,
+        SPEC_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
+        NOTE_SCHEMA,
+        NOTE_EXAMPLES,
+    );
+    tree.write_schema(MEMO_SCHEMA_PATH, MEMO_SCHEMA, MEMO_EXAMPLES);
     let spec_count = (shape.docs / 4).max(2);
     let note_count = shape.docs.saturating_sub(spec_count);
     let memo_count = (shape.docs / 100).max(1);

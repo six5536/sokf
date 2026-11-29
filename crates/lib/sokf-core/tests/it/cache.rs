@@ -291,7 +291,7 @@ fn a_warm_run_reports_each_finding_at_the_line_of_a_cold_run() {
     let cold = tree.findings(CacheMode::Off);
     assert!(
         cold.iter()
-            .any(|f| f.starts_with("/knowledge/schemas/globs.md:Some(7):")),
+            .any(|f| f.starts_with("/knowledge/schemas/globs.schema.md:Some(7):")),
         "{cold:?}"
     );
     assert_eq!(tree.findings(CacheMode::On), cold);

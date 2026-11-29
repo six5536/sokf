@@ -356,9 +356,9 @@ fn graph_compiles_no_schema_and_runs_no_check() {
     let f = Fixture::new("graph");
     // The fixture gets a schema that breaks the grammar. It also gets a
     // document that fails its schema.
-    let schema = fs::read_to_string(f.0.join("knowledge/schemas/subsystem.md")).unwrap();
+    let schema = fs::read_to_string(f.0.join("knowledge/schemas/subsystem.schema.md")).unwrap();
     f.write(
-        "knowledge/schemas/subsystem.md",
+        "knowledge/schemas/subsystem.schema.md",
         &schema.replace("line-limit: 0\n", "line-limit: 0\nnonsense-rule: 1\n"),
     );
     f.write(
@@ -449,9 +449,24 @@ fn the_text_the_json_and_the_mermaid_show_one_view() {
 /// capture `YY-B1`. `n2` and a marker cite `n1#xx-a1`.
 fn scoped_keys() -> Fixture {
     let f = Fixture::new("clean");
-    f.write(
-        "knowledge/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\ndescription: Notes with terms of their own.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<t>[A-Z]{2}-[A-Z]\\d+): .+$'\n          key: t\n          example: 'XX-A1: a term'\n      - kind: prose\n        example: The terms come first.\n````\n",
+    f.write_schema(
+        "knowledge/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\ndescription: Notes with terms of their own.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<t>[A-Z]{2}-[A-Z]\\d+): .+$'\n          key: t\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r#"---
+type: Note
+id: note-example
+title: Note example
+---
+
+# Note example
+
+- <a id="xx-a1"></a>XX-A1: a term
+
+The terms come first.
+"#,
+        )],
     );
     for (id, key, prose) in [
         ("n1", "XX-A1", "The terms come first."),

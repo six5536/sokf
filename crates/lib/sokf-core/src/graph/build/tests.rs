@@ -62,7 +62,7 @@ fn builds_every_node_and_edge_kind_with_inverses() {
     write(
         &dir,
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: k\nscope: test\ndescription: d\n",
+        "sokf: \"0.8\"\nname: k\nscope: test\ndescription: d\n",
     );
     // The tool generates each index, so no index is a node, whether it
     // is at the root or in a subdirectory.
@@ -70,7 +70,7 @@ fn builds_every_node_and_edge_kind_with_inverses() {
     write(&dir, "knowledge/core/index.md", "# core\n");
     write(
         &dir,
-        "knowledge/schemas/note.md",
+        "knowledge/schemas/note.schema.md",
         "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nadditional-files: '/README.md'\nfrontmatter:\n  type:\n    const: Note\nsections: []\n````\n",
     );
     write(
@@ -113,7 +113,7 @@ fn builds_every_node_and_edge_kind_with_inverses() {
             ("/knowledge/core/a.md".into(), "document"),
             ("/knowledge/core/b.md".into(), "document"),
             ("/knowledge/schemas".into(), "directory"),
-            ("/knowledge/schemas/note.md".into(), "document"),
+            ("/knowledge/schemas/note.schema.md".into(), "document"),
             ("/src/a.rs".into(), "file"),
             ("/src/b.rs".into(), "file"),
             ("/src/dir".into(), "file"),
@@ -232,7 +232,7 @@ fn frontmatter_json_keeps_the_order_and_shapes_written() {
     write(
         &dir,
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: k\nscope: test\n",
+        "sokf: \"0.8\"\nname: k\nscope: test\n",
     );
     write(
         &dir,
@@ -285,7 +285,7 @@ fn resolve_to_reads_an_id_then_a_path() {
     );
     write(
         &dir,
-        "knowledge/schemas/s.md",
+        "knowledge/schemas/s.schema.md",
         "---\ntype: Schema\nid: s\n---\n\n````yaml\n````\n",
     );
     write(&dir, "other/n.md", "---\ntype: Note\nid: n\n---\n\n# N\n");
@@ -298,8 +298,8 @@ fn resolve_to_reads_an_id_then_a_path() {
     };
     assert_eq!(resolve_to(&m, 0, "a"), Some(doc("/knowledge/a.md", "a", 0)));
     assert_eq!(
-        resolve_to(&m, 0, "/knowledge/schemas/s.md"),
-        Some(doc("/knowledge/schemas/s.md", "s", 0))
+        resolve_to(&m, 0, "/knowledge/schemas/s.schema.md"),
+        Some(doc("/knowledge/schemas/s.schema.md", "s", 0))
     );
     assert_eq!(
         resolve_to(&m, 0, "/knowledge/a.md"),

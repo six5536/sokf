@@ -18,6 +18,7 @@ mod cli_init;
 mod cli_labels;
 mod cli_locate;
 mod cli_new;
+mod cli_new_title;
 mod cli_no_packs;
 mod cli_options;
 mod cli_texts;

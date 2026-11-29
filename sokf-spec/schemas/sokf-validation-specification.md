@@ -5,7 +5,7 @@ title: SOKF Validation Specification Schema
 description: "This schema defines the one document that specifies validation in the Superdev Open Knowledge Format (SOKF). The document contains the rules, written as criteria in the EARS (Easy Approach to Requirements Syntax) form, and the fixed text that each document of this type repeats word for word."
 ---
 
-````yaml
+```yaml
 line-limit: 0
 
 guidance: >
@@ -34,7 +34,7 @@ frontmatter:
   description:
     example: "This specification defines the validation of a knowledge store: what a validator checks, what it reports, and what its fix repairs."
   version:
-    template: '${:int}.${:int}'
+    template: "${:int}.${:int}"
     example: "0.7"
     guidance: The version is the SOKF version that the document defines.
   status:
@@ -95,39 +95,39 @@ formats:
     key: id
     variants:
       ubiquitous:
-        template: '${id:sokf-rule-id} [ubiquitous]: the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [ubiquitous]: the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_2 [ubiquitous]: the validator SHALL treat LF and CRLF as the same line ending in each comparison."
       event:
-        template: '${id:sokf-rule-id} [event]: WHEN ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [event]: WHEN ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_14 [event]: WHEN the validator fixes a tree, the validator SHALL rewrite each stale definition block and each stale include block, in dependency order."
       state:
-        template: '${id:sokf-rule-id} [state]: WHILE ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [state]: WHILE ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_3 [state]: WHILE a document is in a path-enforced state, the document SHALL lie in the directory that its schema maps the state to."
       unwanted:
-        template: '${id:sokf-rule-id} [unwanted]: IF ${}, THEN the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [unwanted]: IF ${}, THEN the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_4 [unwanted]: IF a link uses a custom relationship, THEN the validator SHALL report a warning."
       optional:
-        template: '${id:sokf-rule-id} [optional]: WHERE ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [optional]: WHERE ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_5 [optional]: WHERE a validator offers the fix, the validator SHALL run the fix before the document check."
       complex-event:
-        template: '${id:sokf-rule-id} [complex]: WHILE ${}, WHEN ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [complex]: WHILE ${}, WHEN ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_6 [complex]: WHILE a sidecar is in a path-enforced state, WHEN the validator fixes a tree, the validator SHALL move the sidecar together with its asset."
       complex-unwanted:
-        template: '${id:sokf-rule-id} [complex]: WHILE ${}, IF ${}, THEN the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [complex]: WHILE ${}, IF ${}, THEN the ${:sokf-subject} SHALL ${}."
         example: "SOKF_VALIDATION_7 [complex]: WHILE the validator fixes a tree, IF a move would overwrite a file, THEN the validator SHALL leave every file of that move in place."
     prohibited-patterns:
       - pattern: '\b([Ss]hould|[Mm]ust|[Ww]ill|[Mm]ay|[Mm]ight|[Cc]an)\b'
-        message: 'The line uses no weak modal verb, such as should, must, will, may, might, or can.'
+        message: "The line uses no weak modal verb, such as should, must, will, may, might, or can."
       - pattern: '\bSHALL\b.*\bSHALL\b'
-        message: 'The line holds one SHALL.'
+        message: "The line holds one SHALL."
       - pattern: '\b([Ff]ast|[Qq]uickly|[Ee]asy|[Ee]asily|[Uu]ser-friendly|[Aa]ppropriate|[Aa]s needed)\b'
-        message: 'The line uses no vague word, such as fast, easy, appropriate, or as needed.'
+        message: "The line uses no vague word, such as fast, easy, appropriate, or as needed."
       - pattern: '\betc\.'
-        message: 'The line ends no list with etc.'
-      - pattern: 'and/or'
-        message: 'The line uses no and/or.'
+        message: "The line ends no list with etc."
+      - pattern: "and/or"
+        message: "The line uses no and/or."
       - pattern: '\bSHALL (NOT )?be (\w+ed|\w+[^p\W]en|\w+wn|sent|kept|built|left|lost|made|read|set|put|held|told|found|sold|run|done|shut|meant|spent|paid|laid|said|brought|bought|caught|taught|thought)\b'
-        message: 'A criterion states its response in the active voice.'
+        message: "A criterion states its response in the active voice."
 
 sections:
   - heading: { from: title }
@@ -141,25 +141,35 @@ sections:
         rules:
           - text: "This specification defines validation in the Superdev Open Knowledge Format (SOKF): what a validator checks, reports, and repairs."
             rule-id: defining-sentence
-            max: { hard: 1, when-at-limit: "Write anything more as informative paragraphs after the fixed sentence." }
-          - pattern: '.'
+            max:
+              {
+                hard: 1,
+                when-at-limit: "Write anything more as informative paragraphs after the fixed sentence.",
+              }
+          - pattern: "."
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
             example:
-              - 'SOKF is a format for storing canonical knowledge, which agents and people both read and maintain.'
-              - 'A validator reads every document of a knowledge store, such as the contract `contract-plumbing` and the design `design-plumber`, and reports each rule that a document breaks.'
+              - "SOKF is a format for storing canonical knowledge, which agents and people both read and maintain."
+              - "A validator reads every document of a knowledge store, such as the contract `contract-plumbing` and the design `design-plumber`, and reports each rule that a document breaks."
       - kind: bullet-list
         guidance: >
           A contents list follows the opening, with one item for each section of the
           specification, in order, so that a reader sees the whole outline before reading any
           section. Each item links to its section's heading and keeps the section's number.
         each:
-          template: '[${}](#${:slug})'
+          template: "[${}](#${:slug})"
           example:
-            - '[About this specification](#about-this-specification)'
-            - '[1. Terminology](#1-terminology)'
-            - '[2. Document check](#2-document-check)'
-            - '[3. Fix](#3-fix)'
+            - "[About this specification](#about-this-specification)"
+            - "[1. Terminology](#1-terminology)"
+            - "[2. Document check](#2-document-check)"
+            - "[3. Fix](#3-fix)"
   - heading: About this specification
     level: 2
     guidance: This section says, in fixed text, how the specification states its rules.
@@ -183,13 +193,19 @@ sections:
           text: "This specification uses the terms of the [format specification][sokf:sokf-format-spec] and the [schema specification][sokf:sokf-schema-spec], and adds these:"
       - kind: bullet-list
         each:
-          template: '**${name}**: ${}'
+          template: "**${name}**: ${}"
           key: name
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
           example:
-            - '**document check**: The deterministic check that the validator runs on every file in the working tree (§2).'
-            - '**failure**: A finding that a knowledge store breaks a criterion, such as a label in `design-plumber` that resolves to no document.'
-            - '**warning**: A finding that does not stop a knowledge store from conforming, such as a link from `design-plumber` with a custom relationship.'
+            - "**document check**: The deterministic check that the validator runs on every file in the working tree (§2)."
+            - "**failure**: A finding that a knowledge store breaks a criterion, such as a label in `design-plumber` that resolves to no document."
+            - "**warning**: A finding that does not stop a knowledge store from conforming, such as a link from `design-plumber` with a custom relationship."
   - heading: "2. Document check"
     level: 2
     rule-id: section-2
@@ -210,28 +226,34 @@ sections:
           statement of what has to be true is a criterion in a list. Only a criterion
           has a key that the code and the tests cite.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
           example:
-            - 'The validator runs one deterministic check, the document check, on the working tree, so it reports a broken link in `design-plumber` before the writer commits the design.'
-            - 'The check also reads the markers in the plumber''s source files, such as `// sokf-implements: PLUMB-1_AC-2` in `match.c`, although those files lie outside every knowledge store.'
+            - "The validator runs one deterministic check, the document check, on the working tree, so it reports a broken link in `design-plumber` before the writer commits the design."
+            - "The check also reads the markers in the plumber's source files, such as `// sokf-implements: PLUMB-1_AC-2` in `match.c`, although those files lie outside every knowledge store."
       - kind: bullet-list
         guidance: >
           The list contains the criteria of the document check, and SOKF_VALIDATION_1 comes
           first, because each criterion after it adds to that one.
         rules:
-          - template: '${id:sokf-rule-id} [ubiquitous]: the validator SHALL report a failure for each criterion of the [format specification][sokf:sokf-format-spec] and the [schema specification][sokf:sokf-schema-spec] that the knowledge store breaks.'
+          - template: "${id:sokf-rule-id} [ubiquitous]: the validator SHALL report a failure for each criterion of the [format specification][sokf:sokf-format-spec] and the [schema specification][sokf:sokf-schema-spec] that the knowledge store breaks."
             rule-id: first-criterion
             key: id
             unique: repository
             max: { hard: 1, when-at-limit: "State each further criterion in an item of its own." }
-            example: 'SOKF_VALIDATION_1 [ubiquitous]: the validator SHALL report a failure for each criterion of the [format specification][sokf:sokf-format-spec] and the [schema specification][sokf:sokf-schema-spec] that the knowledge store breaks.'
+            example: "SOKF_VALIDATION_1 [ubiquitous]: the validator SHALL report a failure for each criterion of the [format specification][sokf:sokf-format-spec] and the [schema specification][sokf:sokf-schema-spec] that the knowledge store breaks."
           - format: sokf-criterion
             unique: repository
             min: 0
             example:
-              - 'SOKF_VALIDATION_45 [ubiquitous]: the validator SHALL report each finding with the path of its file, its line where one applies, and its severity.'
-              - 'SOKF_VALIDATION_48 [ubiquitous]: the validator SHALL report each finding once.'
+              - "SOKF_VALIDATION_45 [ubiquitous]: the validator SHALL report each finding with the path of its file, its line where one applies, and its severity."
+              - "SOKF_VALIDATION_48 [ubiquitous]: the validator SHALL report each finding once."
       - kind: code
         optional: true
         repeat: true
@@ -260,11 +282,17 @@ sections:
           statement of what has to be true is a criterion in a list. Only a criterion
           has a key that the code and the tests cite.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
           example:
-            - 'After a writer changes the state of `design-plumber`, the fix moves the design to the directory of its new state. It then regenerates each link definition that points to the design''s former path.'
-            - 'The fix leaves the path of a document in an include marker unchanged.'
+            - "After a writer changes the state of `design-plumber`, the fix moves the design to the directory of its new state. It then regenerates each link definition that points to the design's former path."
+            - "The fix leaves the path of a document in an include marker unchanged."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -278,14 +306,20 @@ sections:
             unique: repository
             min: 0
             example:
-              - 'SOKF_VALIDATION_17 [event]: WHEN the validator fixes a tree, the validator SHALL move each document, keeping its filename, to the directory that its schema maps its current state to.'
-              - 'SOKF_VALIDATION_37 [event]: WHEN the validator fixes a tree that its previous run already fixed, the validator SHALL rewrite no file.'
-          - template: '**${}**: ${}'
+              - "SOKF_VALIDATION_17 [event]: WHEN the validator fixes a tree, the validator SHALL move each document, keeping its filename, to the directory that its schema maps its current state to."
+              - "SOKF_VALIDATION_37 [event]: WHEN the validator fixes a tree that its previous run already fixed, the validator SHALL rewrite no file."
+          - template: "**${}**: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
             example:
-              - '**Path link**: The fix rewrites an inline path link to a document, such as `[Plumbing](../contracts/contract-plumbing.md)`, as a label, such as `[Plumbing][sokf:contract-plumbing]`.'
-              - '**Link target**: The fix replaces the `to` of a link with the `id` of its target, such as `contract-plumbing`, when the `to` is on a line of its own.'
+              - "**Path link**: The fix rewrites an inline path link to a document, such as `[Plumbing](../contracts/contract-plumbing.md)`, as a label, such as `[Plumbing][sokf:contract-plumbing]`."
+              - "**Link target**: The fix replaces the `to` of a link with the `id` of its target, such as `contract-plumbing`, when the `to` is on a line of its own."
       - kind: code
         optional: true
         repeat: true
@@ -297,4 +331,4 @@ sections:
         example: |
           before: [Plumbing](../contracts/contract-plumbing.md)
           after:  [Plumbing][sokf:contract-plumbing]
-````
+```

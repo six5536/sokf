@@ -137,10 +137,19 @@ fn additional_pass(
             continue;
         }
         // A glob must not match a document or a knowledge's index, because
-        // sokf generates the index (SOKF_SCHEMA_5).
+        // sokf generates the index (SOKF_SCHEMA_5), nor an example, which
+        // belongs to its schema, nor any other file of `schemas/`, which
+        // holds nothing else (SOKF_FORMAT_3).
+        let in_schemas = || {
+            file.root
+                .and_then(|k| knowledges[k].root.join("schemas"))
+                .is_some_and(|d| file.path.starts_with(&d))
+        };
         let what = match file.kind {
             FileKind::Document | FileKind::Schema => Some("document"),
+            FileKind::Example => Some("example"),
             FileKind::Index => Some("index"),
+            FileKind::Candidate if in_schemas() => Some("file of `schemas/`"),
             _ => None,
         };
         if let Some(what) = what {
@@ -253,7 +262,7 @@ fn asset_pass(
         }
         let refused = match file.kind {
             FileKind::Manifest | FileKind::Index => Some("a reserved file"),
-            FileKind::Schema => Some("a file under `schemas/`"),
+            FileKind::Schema | FileKind::Example => Some("a file under `schemas/`"),
             FileKind::Document => Some("a `.md` file"),
             FileKind::Candidate
                 if schemas_dir
@@ -346,10 +355,12 @@ fn build_knowledge(
         asset_of_sidecar: HashMap::new(),
     };
     let schemas_dir = root.join("schemas");
+    let mut examples = Vec::new();
     for file in tree.files.iter().filter(|f| f.root == Some(k)) {
-        // `schemas/` holds Schema documents, which lie directly in it, and
-        // indexes. A document in a subdirectory and a file that is not
-        // Markdown are neither (SOKF_FORMAT_3).
+        // `schemas/` holds Schema documents and their examples, which lie
+        // directly in it, and indexes. A document in a subdirectory and any
+        // other file are none of these (SOKF_FORMAT_3).
+        // sokf-implements: FORMAT-6_AC-3
         if matches!(file.kind, FileKind::Document | FileKind::Candidate)
             && schemas_dir
                 .as_ref()
@@ -359,7 +370,7 @@ fn build_knowledge(
                 file.path.clone(),
                 None,
                 "SOKF_FORMAT_3",
-                "`schemas/` holds only Schema documents, each directly in it, and the index",
+                "`schemas/` holds only the index and, each directly in it, Schema documents, named `<name>.schema.md`, and their examples, named `<name>.<states>.example.md`",
             ));
         }
         match file.kind {
@@ -374,6 +385,7 @@ fn build_knowledge(
             // loader reads the whole schema (CACHE-1_AC-25).
             FileKind::Schema => match loader.schema(&file.path) {
                 Ok(read) => {
+                    problems.extend(schema_name_problem(&file.path));
                     let schema = match read {
                         Some(doc) => SchemaDocument::new(doc),
                         None => match fallback.and_then(|f| f.schema_meta(&file.path)) {
@@ -410,342 +422,82 @@ fn build_knowledge(
                 Ok(Some(index)) => knowledge.indexes.push(index),
                 Err(e) => problems.push(load_failure(&file.path, &e)),
             },
+            // An example joins none of the store's documents, so no index,
+            // graph, id, key, link, include, or number counts it, and only
+            // the check of its schema reads it.
+            // sokf-implements: FORMAT-6_AC-6
+            // sokf-implements: FORMAT-6_AC-7
+            // sokf-implements: SOKF_FORMAT_261
+            FileKind::Example => examples.push(file.path.clone()),
             FileKind::Candidate => {}
         }
     }
+    pair_examples(tree, &mut knowledge, examples, problems);
     knowledge
 }
 
-#[cfg(test)]
-mod tests {
-    use std::{fs, path::PathBuf};
-
-    use super::*;
-    use crate::{Config, FsLoader, Located, RepoRoot, collect};
-
-    fn temp(name: &str) -> PathBuf {
-        let dir = crate::test_support::fresh_dir(&format!("build-{name}"));
-        fs::create_dir_all(dir.join("knowledge/schemas")).unwrap();
-        fs::create_dir_all(dir.join("docs")).unwrap();
-        fs::write(
-            dir.join("knowledge/manifest.sokf.yaml"),
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
-        )
-        .unwrap();
-        fs::write(dir.join("knowledge/index.md"), "# Index\n").unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/note.md"),
-            "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections: []\n````\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/readme.md"),
-            "---\ntype: Schema\nid: schema-readme\n---\n\n````yaml\nline-limit: 0\nadditional-files: ['/README.md', '/docs/**/*.md', '/knowledge/*.md', '/knowledge/index.md']\nsections: []\n````\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/twice.md"),
-            "---\ntype: Schema\nid: schema-twice\n---\n\n````yaml\nline-limit: 0\nadditional-files: '/README.md'\nsections: []\n````\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/a.md"),
-            "---\ntype: Note\nid: a\n---\n\n# A\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/b.md"),
-            "---\ntype: Note\nid: a\n---\n\n# B\n",
-        )
-        .unwrap();
-        fs::write(dir.join("README.md"), "# Readme\n").unwrap();
-        fs::write(dir.join("docs/guide.md"), "# Guide\n").unwrap();
-        fs::write(dir.join("docs/bad.md"), [0xFF]).unwrap();
-        dir
+/// `schema_name_problem` returns an error on the Schema document at `path`
+/// when the part of its name before `.schema.md` isn't a slug, because an
+/// example pairs with a schema by that part alone (`SOKF_FORMAT_257`).
+// sokf-implements: SOKF_FORMAT_257
+// sokf-implements: FORMAT-6_AC-9
+fn schema_name_problem(path: &RepoPath) -> Option<Finding> {
+    let name = walk::schema_name(path)?;
+    if crate::markdown::is_slug(name) {
+        return None;
     }
+    Some(Finding::error(
+        path.clone(),
+        None,
+        "SOKF_FORMAT_257",
+        format!(
+            "the name of a Schema document is a slug followed by `.schema.md`, but `{name}` isn't a slug"
+        ),
+    ))
+}
 
-    #[test]
-    fn additional_file_globs_stop_star_at_a_slash() {
-        let dir = crate::test_support::fresh_dir("build-glob");
-        fs::create_dir_all(dir.join("knowledge/schemas")).unwrap();
-        fs::create_dir_all(dir.join("docs/sub")).unwrap();
-        fs::write(
-            dir.join("knowledge/manifest.sokf.yaml"),
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/docs.md"),
-            "---\ntype: Schema\nid: schema-docs\n---\n\n````yaml\nline-limit: 0\nadditional-files: '/docs/*.md'\nsections: []\n````\n",
-        )
-        .unwrap();
-        fs::write(dir.join("docs/guide.md"), "# Guide\n").unwrap();
-        fs::write(dir.join("docs/sub/deep.md"), "# Deep\n").unwrap();
-        let root = RepoRoot::new(dir.clone());
-        let tree = collect(&root, &Config::default()).unwrap();
-        let mut loader = FsLoader::new(&root);
-        let model = build(tree, &mut loader).unwrap();
-        let schema_of = |p: &str| {
-            model
-                .additional
-                .iter()
-                .find(|a| a.path.as_str() == p)
-                .and_then(|a| a.schema)
+/// `pair_examples` gives each example of `examples` to the schema of
+/// `knowledge` beside it whose name comes before the first dot of the
+/// example's name. It reports an example of no schema, because no check of
+/// a schema would read it. A store that inherits the schema reaches the
+/// examples through the schema itself, in the store that holds it.
+// sokf-implements: FORMAT-6_AC-2
+// sokf-implements: FORMAT-6_AC-5
+// sokf-implements: FORMAT-5_AC-14
+// sokf-implements: SOKF_FORMAT_258
+fn pair_examples(
+    tree: &Tree,
+    knowledge: &mut Knowledge,
+    examples: Vec<RepoPath>,
+    problems: &mut Vec<Finding>,
+) {
+    for example in examples {
+        let Some(schema) = walk::schema_of_example(&example) else {
+            continue;
         };
-        assert!(schema_of("/docs/guide.md").is_some());
-        assert!(schema_of("/docs/sub/deep.md").is_none());
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    // sokf-tests: FORMAT-1_AC-1
-    // sokf-tests: EXT-2_AC-1
-    #[test]
-    fn the_asset_pass_pairs_matches_and_refuses_what_spec_10_names() {
-        let dir = crate::test_support::fresh_dir("build-assets");
-        for d in [
-            "knowledge/schemas",
-            "knowledge/media",
-            "knowledge/data",
-            "docs",
-        ] {
-            fs::create_dir_all(dir.join(d)).unwrap();
+        if let Some(owner) = knowledge.schemas.iter_mut().find(|s| s.doc.path == schema) {
+            owner.examples.push(example);
+            continue;
         }
-        let schema = |id: &str, ty: &str, globs: &str| {
+        // A schema that the run failed to read has its own finding, and is
+        // still the schema of its examples.
+        if tree
+            .file(&schema)
+            .is_some_and(|f| f.kind == FileKind::Schema)
+        {
+            continue;
+        }
+        problems.push(Finding::error(
+            example,
+            None,
+            "SOKF_FORMAT_258",
             format!(
-                "---\ntype: Schema\nid: {id}\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: {ty}\nasset-files: {globs}\nsections: []\n````\n"
-            )
-        };
-        fs::write(
-            dir.join("knowledge/manifest.sokf.yaml"),
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
-        )
-        .unwrap();
-        // The Image schema matches the PNG files in `media`. The Wide schema
-        // matches every PNG file in the knowledge, so the PNG files in
-        // `media` match two schemas. The other globs of the Wide schema match
-        // a reserved file, a file under `schemas/`, a `.md` file, and an
-        // additional file. The Outside schema has a glob outside the
-        // knowledge, which matches nothing.
-        fs::write(
-            dir.join("knowledge/schemas/image.md"),
-            schema("schema-image", "Image", "'/knowledge/media/*.png'"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/wide.md"),
-            schema("schema-wide", "Wide", "['/knowledge/**/*.png', '/knowledge/manifest.sokf.yaml', '/knowledge/index.md', '/knowledge/schemas/*', '/knowledge/*.md', '/knowledge/notes.txt']"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/outside.md"),
-            schema("schema-outside", "Outside", "'/docs/*.csv'"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/data.md"),
-            schema("schema-data", "Data", "'/knowledge/data/*.csv'"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("knowledge/schemas/readme.md"),
-            "---\ntype: Schema\nid: schema-readme\n---\n\n````yaml\nline-limit: 0\nadditional-files: '/knowledge/notes.txt'\nsections: []\n````\n",
-        )
-        .unwrap();
-        fs::write(dir.join("knowledge/index.md"), "# k\n").unwrap();
-        fs::write(dir.join("knowledge/schemas/stray.bin"), "").unwrap();
-        fs::write(dir.join("knowledge/a.md"), "---\ntype: Note\nid: a\n---\n").unwrap();
-        fs::write(dir.join("knowledge/notes.txt"), "notes\n").unwrap();
-        fs::write(dir.join("knowledge/media/flowers.png"), "").unwrap();
-        fs::write(
-            dir.join("knowledge/media/flowers.png.md"),
-            "---\ntype: Image\nid: flowers\n---\n",
-        )
-        .unwrap();
-        fs::write(dir.join("knowledge/data/rates.csv"), "").unwrap();
-        fs::write(
-            dir.join("knowledge/data/rates.csv.md"),
-            "---\ntype: Data\nid: rates\n---\n",
-        )
-        .unwrap();
-        fs::write(dir.join("knowledge/data/orphan.csv"), "").unwrap();
-        fs::write(
-            dir.join("knowledge/data/loose.csv.md"),
-            "---\ntype: Note\nid: loose\n---\n",
-        )
-        .unwrap();
-        fs::write(dir.join("docs/x.csv"), "").unwrap();
-        let root = RepoRoot::new(dir.clone());
-        let tree = collect(&root, &Config::default()).unwrap();
-        let model = build(tree, &mut FsLoader::new(&root)).unwrap();
-        let k = &model.knowledges[0];
-        let p = |s: &str| RepoPath::parse(s).unwrap();
-        // The assets are the CSV pair and the orphan, and nothing else: the
-        // PNG file matches two schemas, and the outside glob matches nothing.
-        let paths: Vec<&str> = k.assets.iter().map(|a| a.path.as_str()).collect();
-        assert_eq!(
-            paths,
-            vec!["/knowledge/data/orphan.csv", "/knowledge/data/rates.csv"]
-        );
-        let rates = k.asset_at(&p("/knowledge/data/rates.csv")).unwrap();
-        assert_eq!(rates.sidecar_path(), p("/knowledge/data/rates.csv.md"));
-        assert_eq!(
-            rates.sidecar.map(|i| k.documents[i].id()),
-            Some(Some("rates"))
-        );
-        assert!(
-            k.asset_at(&p("/knowledge/data/orphan.csv"))
-                .unwrap()
-                .sidecar
-                .is_none()
-        );
-        assert_eq!(
-            model
-                .asset_of(&p("/knowledge/data/rates.csv.md"))
-                .map(|(_, a)| a.path.as_str()),
-            Some("/knowledge/data/rates.csv")
-        );
-        assert_eq!(
-            model
-                .content_path(&p("/knowledge/data/rates.csv.md"))
-                .as_str(),
-            "/knowledge/data/rates.csv"
-        );
-        assert_eq!(
-            model.content_path(&p("/knowledge/a.md")).as_str(),
-            "/knowledge/a.md"
-        );
-        // A `.md` file beside a file that isn't an asset is a plain document.
-        assert!(model.asset_of(&p("/knowledge/data/loose.csv.md")).is_none());
-        assert!(matches!(
-            model.by_path(&p("/knowledge/data/rates.csv")),
-            Some(Located::Asset(0, _))
+                "the example belongs to no schema: no `{}` lies beside it, and an example is named after the schema whose examples it shows",
+                schema.file_name()
+            ),
         ));
-        let messages: Vec<&str> = model.problems.iter().map(|f| f.message.as_str()).collect();
-        for needle in [
-            "matches a reserved file: /knowledge/manifest.sokf.yaml",
-            "matches a reserved file: /knowledge/index.md",
-            "matches a file under `schemas/`: /knowledge/schemas/stray.bin",
-            "matches a file under `schemas/`: /knowledge/schemas/image.md",
-            "matches a `.md` file: /knowledge/a.md",
-            "matches an additional file: /knowledge/notes.txt",
-            "/knowledge/media/flowers.png matches the `asset-files` globs of the schemas schema-image and schema-wide",
-        ] {
-            assert!(
-                messages.iter().any(|m| m.contains(needle)),
-                "{needle}: {messages:?}"
-            );
-        }
-        assert_eq!(
-            messages
-                .iter()
-                .filter(|m| m.contains("schema-image and schema-wide"))
-                .count(),
-            2,
-            "sokf reports the error on both schemas"
-        );
-        fs::remove_dir_all(&dir).unwrap();
-    }
-
-    #[test]
-    fn builds_and_indexes_a_tree() {
-        let dir = temp("build");
-        let root = RepoRoot::new(dir.clone());
-        let tree = collect(&root, &Config::default()).unwrap();
-        let mut loader = FsLoader::new(&root);
-        let model = build(tree, &mut loader).unwrap();
-        assert_eq!(model.knowledges.len(), 1);
-        let k = &model.knowledges[0];
-        assert_eq!(k.manifest.as_ref().unwrap().name.as_deref(), Some("k"));
-        assert_eq!(k.schemas.len(), 3);
-        assert_eq!(k.documents.len(), 2);
-        assert_eq!(k.indexes.len(), 1);
-        assert_eq!(k.schemas_for("Note").len(), 1);
-        assert_eq!(k.schemas_for("Nope"), [] as [usize; 0]);
-        assert_eq!(k.documents_of("Note").count(), 2);
-        // A duplicate id resolves to no document.
-        assert!(k.document("a").is_none());
-        assert!(model.document(0, "a").is_none());
-        assert!(k.schema_by_id("schema-note").is_some());
-        let p = |s: &str| RepoPath::parse(s).unwrap();
-        assert!(matches!(
-            model.by_path(&p("/knowledge/a.md")),
-            Some(Located::Document(0, _))
-        ));
-        assert!(matches!(
-            model.by_path(&p("/knowledge/schemas/note.md")),
-            Some(Located::Schema(0, _))
-        ));
-        assert!(matches!(
-            model.by_path(&p("/knowledge/index.md")),
-            Some(Located::Index(0, _))
-        ));
-        assert!(matches!(
-            model.by_path(&p("/docs/guide.md")),
-            Some(Located::Additional(_))
-        ));
-        assert!(model.by_path(&p("/nope.md")).is_none());
-        assert!(model.is_document_of(0, &p("/knowledge/a.md")));
-        assert!(!model.is_document_of(1, &p("/knowledge/a.md")));
-        assert!(model.is_materialized(&p("/docs/guide.md")));
-        assert_eq!(model.knowledge_of(&p("/knowledge/x.md")), Some(0));
-        assert_eq!(model.knowledge_of(&p("/x.md")), None);
-        assert_eq!(model.documents().count(), 2);
-        // README.md matches two schemas, so sokf reports an error on each
-        // schema and assigns the file no schema.
-        let readme = model
-            .additional
-            .iter()
-            .find(|a| a.path.as_str() == "/README.md")
-            .unwrap();
-        assert!(readme.schema.is_none());
-        let messages: Vec<&str> = model.problems.iter().map(|f| f.message.as_str()).collect();
-        assert_eq!(
-            messages
-                .iter()
-                .filter(|m| m.contains("matches the schemas"))
-                .count(),
-            2
-        );
-        // The glob `/knowledge/*.md` matches documents, so sokf reports an
-        // error on the schema.
-        assert!(
-            messages
-                .iter()
-                .any(|m| m.contains("matches the document `/knowledge/a.md`")),
-            "{messages:?}"
-        );
-        // When a glob matches a knowledge's index, sokf reports an error on
-        // the schema, and the index doesn't become an additional file.
-        assert!(
-            messages
-                .iter()
-                .any(|m| m.contains("matches the index `/knowledge/index.md`")),
-            "{messages:?}"
-        );
-        assert!(
-            model
-                .additional
-                .iter()
-                .all(|a| a.path.as_str() != "/knowledge/index.md")
-        );
-        // sokf reports one finding for the unreadable file.
-        assert!(
-            messages.iter().any(|m| m.contains("cannot read")),
-            "{messages:?}"
-        );
-        let guide = model
-            .additional
-            .iter()
-            .find(|a| a.path.as_str() == "/docs/guide.md")
-            .unwrap();
-        assert_eq!(
-            guide.schema,
-            Some(SchemaRef {
-                knowledge: 0,
-                index: 1
-            })
-        );
-        assert_eq!(model.schema(guide.schema.unwrap()).id(), "schema-readme");
-        fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+#[cfg(test)]
+mod tests;

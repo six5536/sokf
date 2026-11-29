@@ -28,7 +28,6 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The plan adds a parser.
   - heading: Files
     level: 2
     rule-id: files
@@ -36,9 +35,48 @@ sections:
       - kind: bullet-list
         each:
           pattern: '^\['
-          example: '[`/src/parse.rs`](/src/parse.rs): the parser.'
 ````
 ";
+
+/// The examples of `PLAN_SCHEMA`, one for each combination of its states.
+const PLAN_EXAMPLES: crate::common::Examples = &[
+    (
+        "open",
+        r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: open
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## Files
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+",
+    ),
+    (
+        "closed",
+        r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: closed
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## Files
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+",
+    ),
+];
 
 const PAGE_SCHEMA: &str = r"---
 type: Schema
@@ -56,15 +94,29 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The parser reads the rules.
       - kind: include
         optional: true
         source-pattern: '^/'
-        example: |
-          <!-- sokf:include /src/parse.rs -->
-          <!-- /sokf:include -->
 ````
 ";
+
+/// The example of `PAGE_SCHEMA`.
+const PAGE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Page
+id: page-example
+title: Page example
+---
+
+# Page example
+
+The parser reads the rules.
+
+<!-- sokf:include /src/parse.rs -->
+<!-- /sokf:include -->
+",
+)];
 
 fn plan(state: &str) -> String {
     format!(
@@ -89,8 +141,16 @@ fn keys(tree: &TempTree, fix: bool, mode: CacheMode) -> Vec<String> {
 #[test]
 fn an_open_plan_lets_a_page_link_list_and_include_a_file_before_it_exists() {
     let tree = TempTree::fixture("new");
-    tree.write("knowledge/schemas/plan.md", PLAN_SCHEMA);
-    tree.write("knowledge/schemas/page.md", PAGE_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
+        PLAN_SCHEMA,
+        PLAN_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        PAGE_SCHEMA,
+        PAGE_EXAMPLES,
+    );
     tree.write("knowledge/page-parser.md", PAGE);
     // With no plan, the page's link, resource, and include each fail.
     for mode in [CacheMode::Off, CacheMode::On] {
@@ -138,7 +198,7 @@ fn an_open_plan_lets_a_page_link_list_and_include_a_file_before_it_exists() {
 fn a_plan_must_name_a_section_of_its_schema() {
     let tree = TempTree::fixture("new");
     tree.write(
-        "knowledge/schemas/plan.md",
+        "knowledge/schemas/plan.schema.md",
         &PLAN_SCHEMA.replace("  - section: files\n", "  - section: nowhere\n"),
     );
     let report = tree.validate(false, CacheMode::Off);
@@ -158,19 +218,21 @@ fn a_plan_must_name_a_section_of_its_schema() {
 #[test]
 fn a_promise_links_no_archived_document() {
     let tree = TempTree::fixture("new");
-    tree.write(
-        "knowledge/schemas/plan.md",
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
         &PLAN_SCHEMA.replace(
             "  - { key: state, states: [open, closed] }\n",
             "  - { key: state, states: [open, closed], archived: [closed] }\n",
         ),
+        PLAN_EXAMPLES,
     );
-    tree.write(
-        "knowledge/schemas/page.md",
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
         &PAGE_SCHEMA.replace(
             "line-limit: 0\n",
             "line-limit: 0\ncurrent-links: ['^Planned: ']\n",
         ),
+        PAGE_EXAMPLES,
     );
     tree.write("knowledge/plan-parser.md", &plan("open"));
     tree.write(
@@ -199,8 +261,16 @@ fn dir_plan(state: &str) -> String {
 #[test]
 fn a_planned_directory_plans_every_path_under_it() {
     let tree = TempTree::fixture("new");
-    tree.write("knowledge/schemas/plan.md", PLAN_SCHEMA);
-    tree.write("knowledge/schemas/page.md", PAGE_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
+        PLAN_SCHEMA,
+        PLAN_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        PAGE_SCHEMA,
+        PAGE_EXAMPLES,
+    );
     tree.write(
         "knowledge/page-parser.md",
         "---\ntype: Page\nid: page-parser\ntitle: Parser\nresource: /src/fixtures/a.json\n---\n\n# Parser\n\nThe parser reads [the fixtures](/src/fixtures/), such as [one](/src/fixtures/a.json) and [another](/src/fixtures/deep/b.json).\n",
@@ -244,6 +314,51 @@ fn a_planned_directory_plans_every_path_under_it() {
     }
 }
 
+/// The examples of the schema of plans whose planning section `*Files*`
+/// spells its heading in emphasis, with an optional section of notes.
+const RESPELT_EXAMPLES: crate::common::Examples = &[
+    (
+        "open",
+        r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: open
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## *Files*
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+
+## Notes
+",
+    ),
+    (
+        "closed",
+        r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: closed
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## *Files*
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+
+## Notes
+",
+    ),
+];
+
 // A planning section whose heading a formatter spells another way still
 // plans its links, and a heading that the check gives to another section
 // plans nothing, as the check reads the headings.
@@ -252,16 +367,21 @@ fn a_planned_directory_plans_every_path_under_it() {
 #[test]
 fn a_respelt_planning_section_still_plans() {
     let tree = TempTree::fixture("new");
-    tree.write(
-        "knowledge/schemas/plan.md",
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
         &PLAN_SCHEMA
             .replace("  - heading: Files\n", "  - heading: '*Files*'\n")
             .replace(
                 "          example: '[`/src/parse.rs`](/src/parse.rs): the parser.'\n",
                 "          example: '[`/src/parse.rs`](/src/parse.rs): the parser.'\n  - heading: Notes\n    level: 2\n    optional: true\n    blocks: []\n",
             ),
+        RESPELT_EXAMPLES,
     );
-    tree.write("knowledge/schemas/page.md", PAGE_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        PAGE_SCHEMA,
+        PAGE_EXAMPLES,
+    );
     tree.write("knowledge/page-parser.md", PAGE);
     tree.write(
         "knowledge/plan-parser.md",
@@ -280,12 +400,54 @@ fn a_respelt_planning_section_still_plans() {
     }
     // A template of the planning section takes no heading that another
     // section gives exactly.
-    tree.write(
-        "knowledge/schemas/plan.md",
-        &tree.read("knowledge/schemas/plan.md").replace(
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
+        &tree.read("knowledge/schemas/plan.schema.md").replace(
             "  - heading: '*Files*'\n",
             "  - heading: { template: '${}', example: Files }\n",
         ),
+        &[
+            (
+                "open",
+                r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: open
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## Files
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+
+## Notes
+",
+            ),
+            (
+                "closed",
+                r"---
+type: Plan
+id: plan-example
+title: Plan example
+state: closed
+---
+
+# Plan example
+
+The plan adds a parser.
+
+## Files
+
+- [`/src/parse.rs`](/src/parse.rs): the parser.
+
+## Notes
+",
+            ),
+        ],
     );
     tree.write(
         "knowledge/plan-parser.md",
@@ -310,19 +472,21 @@ fn a_respelt_planning_section_still_plans() {
 #[test]
 fn a_promise_reads_in_the_fixed_spelling() {
     let tree = TempTree::fixture("new");
-    tree.write(
-        "knowledge/schemas/plan.md",
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
         &PLAN_SCHEMA.replace(
             "  - { key: state, states: [open, closed] }\n",
             "  - { key: state, states: [open, closed], archived: [closed] }\n",
         ),
+        PLAN_EXAMPLES,
     );
-    tree.write(
-        "knowledge/schemas/page.md",
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
         &PAGE_SCHEMA.replace(
             "line-limit: 0\n",
             "line-limit: 0\ncurrent-links: ['^\\*\\*Planned:\\*\\* ']\n",
         ),
+        PAGE_EXAMPLES,
     );
     tree.write("knowledge/plan-parser.md", &plan("closed"));
     for bold in ["__Planned:__", "**Planned:**"] {
@@ -343,14 +507,13 @@ fn a_promise_reads_in_the_fixed_spelling() {
 }
 
 // A heading that stands in place of a planning section bound to the
-// frontmatter, and reads otherwise than the value, plans nothing, as it
-// holds no section in `sokf guide`.
+// frontmatter, and reads otherwise than the value, plans nothing.
 // sokf-tests: SOKF_SCHEMA_109
 #[test]
 fn a_heading_that_reads_otherwise_than_its_bound_value_plans_nothing() {
     let tree = TempTree::fixture("new");
-    tree.write(
-        "knowledge/schemas/plan.md",
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
         &PLAN_SCHEMA
             .replace(
                 "  - heading: { from: title }\n    level: 1\n",
@@ -360,8 +523,13 @@ fn a_heading_that_reads_otherwise_than_its_bound_value_plans_nothing() {
                 "    rule-id: files\n    blocks:\n      - kind: bullet-list",
                 "    blocks:\n      - kind: bullet-list",
             ),
+        PLAN_EXAMPLES,
     );
-    tree.write("knowledge/schemas/page.md", PAGE_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        PAGE_SCHEMA,
+        PAGE_EXAMPLES,
+    );
     tree.write("knowledge/page-parser.md", PAGE);
     tree.write(
         "knowledge/plan-parser.md",
@@ -400,19 +568,24 @@ fn a_heading_that_reads_otherwise_than_its_bound_value_plans_nothing() {
 #[test]
 fn a_promise_pattern_in_another_spelling_is_warned_about() {
     let tree = TempTree::fixture("new");
-    tree.write("knowledge/schemas/plan.md", PLAN_SCHEMA);
-    tree.write(
-        "knowledge/schemas/page.md",
+    tree.write_schema(
+        "knowledge/schemas/plan.schema.md",
+        PLAN_SCHEMA,
+        PLAN_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
         &PAGE_SCHEMA.replace(
             "line-limit: 0\n",
             "line-limit: 0\ncurrent-links:\n  - '^\\*Planned:\\* '\n  - '^\\*\\*Planned:\\*\\* '\n  - '^__Due:__ |^Planned: '\n",
         ),
+        PAGE_EXAMPLES,
     );
     let report = tree.validate(false, CacheMode::Off);
     let warned: Vec<(Option<usize>, String)> = report
         .warnings
         .iter()
-        .filter(|f| f.path.as_str() == "/knowledge/schemas/page.md")
+        .filter(|f| f.path.as_str() == "/knowledge/schemas/page.schema.md")
         .inspect(|f| assert_eq!(f.criterion, "SOKF_SCHEMA_110"))
         .map(|f| (f.line, f.message.clone()))
         .collect();
@@ -435,7 +608,7 @@ fn a_promise_pattern_in_another_spelling_is_warned_about() {
         report
             .errors
             .iter()
-            .all(|f| f.path.as_str() != "/knowledge/schemas/page.md"),
+            .all(|f| f.path.as_str() != "/knowledge/schemas/page.schema.md"),
         "{}",
         json(&report)
     );

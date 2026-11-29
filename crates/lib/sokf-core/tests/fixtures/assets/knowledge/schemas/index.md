@@ -6,6 +6,6 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-dataset]: /knowledge/schemas/dataset.md
-[sokf:schema-image]: /knowledge/schemas/image.md
-[sokf:schema-note]: /knowledge/schemas/note.md
+[sokf:schema-dataset]: /knowledge/schemas/dataset.schema.md
+[sokf:schema-image]: /knowledge/schemas/image.schema.md
+[sokf:schema-note]: /knowledge/schemas/note.schema.md

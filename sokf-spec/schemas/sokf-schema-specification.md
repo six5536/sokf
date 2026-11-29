@@ -5,7 +5,7 @@ title: SOKF schema specification schema
 description: "This schema governs the one document that specifies SOKF schemas: its rules are criteria in the EARS (Easy Approach to Requirements Syntax) form, and some of its sections hold fixed sentences."
 ---
 
-````yaml
+```yaml
 line-limit: 0
 
 guidance: >
@@ -30,9 +30,9 @@ frontmatter:
   title:
     const: "SOKF: Schema specification"
   description:
-    example: "This specification defines the schemas of a knowledge store: what a schema governs, and its rules, scaffolds, lifecycles, and templates."
+    example: "This specification defines the schemas of a knowledge store: what a schema governs, and its rules, examples, lifecycles, and templates."
   version:
-    template: '${:int}.${:int}'
+    template: "${:int}.${:int}"
     example: "0.7"
     guidance: The version is the SOKF version that the document defines.
   status:
@@ -82,46 +82,47 @@ types:
     - placeholder
     - lifecycle
     - dimension
-    - scaffold
+    - example
+    - skeleton
 
 formats:
   sokf-criterion:
     key: id
     variants:
       ubiquitous:
-        template: '${id:sokf-rule-id} [ubiquitous]: the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [ubiquitous]: the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_1 [ubiquitous]: the schema SHALL declare `root` where it declares a path-enforced dimension."
       event:
-        template: '${id:sokf-rule-id} [event]: WHEN ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [event]: WHEN ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_2 [event]: WHEN an agent rewrites the content of a document, the agent SHALL keep each `verified` entry byte for byte."
       state:
-        template: '${id:sokf-rule-id} [state]: WHILE ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [state]: WHILE ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_3 [state]: WHILE a document is in a path-enforced state, the document SHALL be in the directory derived from its states."
       unwanted:
-        template: '${id:sokf-rule-id} [unwanted]: IF ${}, THEN the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [unwanted]: IF ${}, THEN the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_4 [unwanted]: IF a link resolves to no document, THEN the consumer SHALL show the link as a broken edge."
       optional:
-        template: '${id:sokf-rule-id} [optional]: WHERE ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [optional]: WHERE ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_5 [optional]: WHERE a validator offers a fix, the validator SHALL run the fix before it checks the document."
       complex-event:
-        template: '${id:sokf-rule-id} [complex]: WHILE ${}, WHEN ${}, the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [complex]: WHILE ${}, WHEN ${}, the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_6 [complex]: WHILE a sidecar is in a path-enforced state, WHEN its state changes, the writer SHALL move the sidecar with its asset."
       complex-unwanted:
-        template: '${id:sokf-rule-id} [complex]: WHILE ${}, IF ${}, THEN the ${:sokf-subject} SHALL ${}.'
+        template: "${id:sokf-rule-id} [complex]: WHILE ${}, IF ${}, THEN the ${:sokf-subject} SHALL ${}."
         example: "SOKF_SCHEMA_7 [complex]: WHILE a writer copies a document, IF the copy has the id of the original, THEN the writer SHALL give the copy a new id."
     prohibited-patterns:
       - pattern: '\b([Ss]hould|[Mm]ust|[Ww]ill|[Mm]ay|[Mm]ight|[Cc]an)\b'
-        message: 'The line uses no weak modal verb, such as should, must, will, may, might, or can.'
+        message: "The line uses no weak modal verb, such as should, must, will, may, might, or can."
       - pattern: '\bSHALL\b.*\bSHALL\b'
-        message: 'The line holds one SHALL.'
+        message: "The line holds one SHALL."
       - pattern: '\b([Ff]ast|[Qq]uickly|[Ee]asy|[Ee]asily|[Uu]ser-friendly|[Aa]ppropriate|[Aa]s needed)\b'
-        message: 'The line uses no vague word, such as fast, easy, appropriate, or as needed.'
+        message: "The line uses no vague word, such as fast, easy, appropriate, or as needed."
       - pattern: '\betc\.'
-        message: 'The line ends no list with etc.'
-      - pattern: 'and/or'
-        message: 'The line uses no and/or.'
+        message: "The line ends no list with etc."
+      - pattern: "and/or"
+        message: "The line uses no and/or."
       - pattern: '\bSHALL (NOT )?be (\w+ed|\w+[^p\W]en|\w+wn|sent|kept|built|left|lost|made|read|set|put|held|told|found|sold|run|done|shut|meant|spent|paid|laid|said|brought|bought|caught|taught|thought)\b'
-        message: 'A criterion states its response in the active voice.'
+        message: "A criterion states its response in the active voice."
 
 sections:
   - heading: { from: title }
@@ -134,29 +135,39 @@ sections:
         rules:
           - text: "This specification defines the schemas of the Superdev Open Knowledge Format (SOKF): how a schema constrains the documents of a knowledge store."
             rule-id: defining-sentence
-            max: { hard: 1, when-at-limit: "Write anything more as informative paragraphs after the fixed sentence." }
-          - pattern: '.'
+            max:
+              {
+                hard: 1,
+                when-at-limit: "Write anything more as informative paragraphs after the fixed sentence.",
+              }
+          - pattern: "."
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: 'SOKF is a format in which agents and people both read and maintain the knowledge of a system, such as the contract and the design of the Plan 9 plumber. A schema states what each type of document contains, so that every design in a store has the same sections.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "SOKF is a format in which agents and people both read and maintain the knowledge of a system, such as the contract and the design of the Plan 9 plumber. A schema states what each type of document contains, so that every design in a store has the same sections."
       - kind: bullet-list
         guidance: >
           A contents list follows the opening, with one item for each section of the
           specification, in order. Each item links to the section's heading, so that a reader
           sees the outline of the whole specification before any of its sections.
         each:
-          template: '[${}](#${:slug})'
+          template: "[${}](#${:slug})"
           example:
-            - '[About this specification](#about-this-specification)'
-            - '[1. Terminology](#1-terminology)'
-            - '[2. Schema documents](#2-schema-documents)'
-            - '[3. What a schema governs](#3-what-a-schema-governs)'
-            - '[4. Rules](#4-rules)'
-            - '[5. Scaffolds](#5-scaffolds)'
-            - '[6. Lifecycle](#6-lifecycle)'
-            - '[7. Templates](#7-templates)'
-            - '[8. Id templates](#8-id-templates)'
-            - '[9. Schema terms](#9-schema-terms)'
+            - "[About this specification](#about-this-specification)"
+            - "[1. Terminology](#1-terminology)"
+            - "[2. Schema documents](#2-schema-documents)"
+            - "[3. What a schema governs](#3-what-a-schema-governs)"
+            - "[4. Rules](#4-rules)"
+            - "[5. New documents and examples](#5-new-documents-and-examples)"
+            - "[6. Lifecycle](#6-lifecycle)"
+            - "[7. Templates](#7-templates)"
+            - "[8. Id templates](#8-id-templates)"
+            - "[9. Schema terms](#9-schema-terms)"
   - heading: About this specification
     level: 2
     guidance: This section is fixed text that says how the specification states its rules.
@@ -180,13 +191,19 @@ sections:
           text: "This specification uses the terms of the [format specification][sokf:sokf-format-spec], and adds these:"
       - kind: bullet-list
         each:
-          template: '`${name}`: ${}'
+          template: "`${name}`: ${}"
           key: name
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
           example:
-            - '`unit`: A heading, paragraph, list item, table row, line of a fence, or frontmatter value, such as the heading of the Approach section of the plumber''s design.'
-            - '`placeholder`: A typed element of a template, `${name:type}`, that matches any value of its type, as `${:slug}` matches `plumber`.'
-            - '`scaffold`: The starting document that a validator derives from a schema for one combination of the states of its lifecycle.'
+            - "`unit`: A heading, paragraph, list item, table row, line of a fence, or frontmatter value, such as the heading of the Approach section of the plumber's design."
+            - "`placeholder`: A typed element of a template, `${name:type}`, that matches any value of its type, as `${:slug}` matches `plumber`."
+            - "`skeleton`: The new document that a tool derives from a schema for one combination of the states of its lifecycle."
   - heading: "2. Schema documents"
     level: 2
     rule-id: section-2
@@ -200,9 +217,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The Schema document `knowledge/schemas/design.md` contains the schema of the type `Design`, which governs the design of the plumber and every other design in the store.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The Schema document `knowledge/schemas/design.md` contains the schema of the type `Design`, which governs the design of the plumber and every other design in the store."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -215,11 +238,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_20 [ubiquitous]: the Schema document SHALL contain its schema as a single fenced YAML block.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_20 [ubiquitous]: the Schema document SHALL contain its schema as a single fenced YAML block."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`line-limit`: The largest number of lines that a document of the type can contain, such as 2000 for a design.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`line-limit`: The largest number of lines that a document of the type can contain, such as 2000 for a design."
       - kind: code
         optional: true
         repeat: true
@@ -242,9 +271,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The design schema declares the `type` const `Design`, so it governs `design-plumber` wherever the design is in its knowledge store.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The design schema declares the `type` const `Design`, so it governs `design-plumber` wherever the design is in its knowledge store."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -257,11 +292,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_30 [ubiquitous]: the schema SHALL identify the files that it governs in exactly one of the three ways.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_30 [ubiquitous]: the schema SHALL identify the files that it governs in exactly one of the three ways."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`type`: A `type` const in the `frontmatter` rules of the schema, such as `Design`. The schema governs every document of that type.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`type`: A `type` const in the `frontmatter` rules of the schema, such as `Design`. The schema governs every document of that type."
       - kind: code
         optional: true
         repeat: true
@@ -284,9 +325,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The design of the plumber links to `contract-plumbing` with the relationship `implements`, and that link counts toward the `implements` entry in the `links` of the design schema.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The design of the plumber links to `contract-plumbing` with the relationship `implements`, and that link counts toward the `implements` entry in the `links` of the design schema."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -299,11 +346,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_40 [ubiquitous]: the document SHALL have only links whose `rel` appears in an entry of its schema.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_40 [ubiquitous]: the document SHALL have only links whose `rel` appears in an entry of its schema."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`implements`: The document describes how its building block keeps the promises of the target, as `design-plumber` describes how the plumber keeps the promises of `contract-plumbing`.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`implements`: The document describes how its building block keeps the promises of the target, as `design-plumber` describes how the plumber keeps the promises of `contract-plumbing`."
       - kind: code
         optional: true
         repeat: true
@@ -314,10 +367,10 @@ sections:
             - rel: implements
               to-type: Contract
               min: 0
-  - heading: "5. Scaffolds"
+  - heading: "5. New documents and examples"
     level: 2
     rule-id: section-5
-    guidance: This section says how a validator derives the scaffolds of a schema, and which markers a scaffold contains.
+    guidance: This section says how a tool derives the skeleton of a new document, how the validator checks the examples and the guidance of a schema, and which markers a document can keep from an earlier tool.
     blocks-ordered: false
     blocks:
       - kind: prose
@@ -327,9 +380,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The command `sokf new Design` writes a scaffold whose examples describe the plumber, and the writer replaces each example with the text of the new design.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The command `sokf new Design` writes the skeleton of a design, and names the example of a design of the plumber that the writer follows."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -342,11 +401,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_50 [ubiquitous]: the scaffold SHALL contain the `guidance` of the schema as `sokf:guidance` lines.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_50 [ubiquitous]: the validator SHALL check each example of a schema at the states in its frontmatter."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`sokf:optional`: The pair of markers around a section or a block that the schema allows but does not require, such as the Approach section of a design.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`sokf:optional`: The pair of markers around a section or a block that the schema allows but does not require, such as the Approach section of a design."
       - kind: code
         optional: true
         repeat: true
@@ -369,9 +434,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'While its state is `open`, the issue for the matcher''s report of the failed pattern is in `knowledge/issues/open/`. After its state changes to `closed`, the validator''s fix moves the issue to `knowledge/issues/closed/`.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "While its state is `open`, the issue for the matcher's report of the failed pattern is in `knowledge/issues/open/`. After its state changes to `closed`, the validator's fix moves the issue to `knowledge/issues/closed/`."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -384,11 +455,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_60 [ubiquitous]: the document SHALL be in the directory that its path-enforced states determine.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_60 [ubiquitous]: the document SHALL be in the directory that its path-enforced states determine."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`root`: The directory that contains the directories of the path-enforced states, such as `/knowledge/issues`, which contains `open/` and `closed/`.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`root`: The directory that contains the directories of the path-enforced states, such as `/knowledge/issues`, which contains `open/` and `closed/`."
       - kind: code
         optional: true
         repeat: true
@@ -408,9 +485,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The template `design-${:slug}` matches the id `design-plumber`, because the placeholder `${:slug}` matches `plumber`.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The template `design-${:slug}` matches the id `design-plumber`, because the placeholder `${:slug}` matches `plumber`."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -423,11 +506,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_70 [ubiquitous]: the schema SHALL give each rule that fixes the shape of a single unit exactly one of `text`, `template`, and `pattern`.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_70 [ubiquitous]: the schema SHALL give each rule that fixes the shape of a single unit exactly one of `text`, `template`, and `pattern`."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`template`: The text that a unit matches, with a typed placeholder wherever the text varies, such as `design-${:slug}`.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`template`: The text that a unit matches, with a typed placeholder wherever the text varies, such as `design-${:slug}`."
       - kind: code
         optional: true
         repeat: true
@@ -450,9 +539,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The command `sokf new Design --slug plumber` fills the id template `design-${:slug}` to make the id `design-plumber`, and the design keeps that id when its file moves.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The command `sokf new Design --slug plumber` fills the id template `design-${:slug}` to make the id `design-plumber`, and the design keeps that id when its file moves."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -465,11 +560,17 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_80 [ubiquitous]: the schema SHALL declare only id templates that become slugs when `x` replaces each placeholder.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_80 [ubiquitous]: the schema SHALL declare only id templates that become slugs when `x` replaces each placeholder."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`${:slug}`: One or more slug words, such as `plumber`.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`${:slug}`: One or more slug words, such as `plumber`."
       - kind: code
         optional: true
         repeat: true
@@ -491,9 +592,15 @@ sections:
           A paragraph explains a rule and is informative. A sentence that says what has to be
           true is a criterion, not prose, because only a criterion is normative.
         each:
-          pattern: '.'
-          prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-          example: 'The key scope `repository` requires a key such as `PLUMB-1` to be unique across every knowledge store in the repository. A bare link to `PLUMB-1` therefore resolves to the plumber''s contract.'
+          pattern: "."
+          prohibited-patterns:
+            [
+              {
+                pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+              },
+            ]
+          example: "The key scope `repository` requires a key such as `PLUMB-1` to be unique across every knowledge store in the repository. A bare link to `PLUMB-1` therefore resolves to the plumber's contract."
       - kind: bullet-list
         optional: true
         repeat: true
@@ -506,15 +613,21 @@ sections:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: 'SOKF_SCHEMA_90 [ubiquitous]: the schema SHALL conform to the tramlines-md grammar together with the SOKF schema extension.'
-          - template: '`${}`: ${}'
+            example: "SOKF_SCHEMA_90 [ubiquitous]: the schema SHALL conform to the tramlines-md grammar together with the SOKF schema extension."
+          - template: "`${}`: ${}"
             min: 0
-            prohibited-patterns: [{pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b', message: 'The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.'}]
-            example: '`Block kind`: `include`. An `include` block of a design is a block that sokf fills with a region of a file, such as a function of `match.c`.'
+            prohibited-patterns:
+              [
+                {
+                  pattern: '\b(SHALL|MUST|SHOULD|MAY|REQUIRED|RECOMMENDED|OPTIONAL|[Ss]hall|[Mm]ust|[Ss]hould|[Mm]ay)\b',
+                  message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
+                },
+              ]
+            example: "`Block kind`: `include`. An `include` block of a design is a block that sokf fills with a region of a file, such as a function of `match.c`."
       - kind: code
         optional: true
         repeat: true
         lang: any
         guidance: A code block shows an example of a rule, and it adds no rule of its own.
         example: "unique: repository"
-````
+```

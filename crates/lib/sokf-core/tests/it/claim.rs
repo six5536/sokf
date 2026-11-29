@@ -7,6 +7,8 @@ use sokf_core::CacheMode;
 
 use crate::common;
 
+mod examples;
+
 /// `SHAPES_SCHEMA` has a section for each of six shapes: an optional quote
 /// before a required one, tagged code fences, a closing list, a repeated
 /// group, quotes in free order, and a bounded run of paragraphs. In each
@@ -29,44 +31,34 @@ sections:
     blocks: []
   - heading: Optional Quote
     level: 2
-    guidance: An optional note before a required warning.
     blocks:
       - kind: blockquote
         optional: true
         each:
           pattern: '^NOTE: '
-          example: 'NOTE: one'
       - kind: blockquote
         each:
           pattern: '^WARNING: '
-          example: 'WARNING: one'
   - heading: Tagged Code
     level: 2
-    guidance: The inputs, then the output, told apart by their tag.
     blocks:
       - kind: code
-        example: 'a: 1'
         repeat: true
         lang: [yaml]
       - kind: code
-        example: 'done'
         lang: [text]
   - heading: Closing List
     level: 2
-    guidance: The steps, then the close.
     blocks:
       - kind: bullet-list
         repeat: true
         each:
           pattern: '^STEP '
-          example: 'STEP one'
       - kind: bullet-list
         each:
           pattern: '^DONE '
-          example: 'DONE one'
   - heading: Grouped
     level: 2
-    guidance: A claim and its evidence, then a closing paragraph.
     blocks:
       - kind: group
         repeat: true
@@ -75,42 +67,33 @@ sections:
             max: { hard: 1, when-at-limit: 'Open another group for the next claim.' }
             each:
               pattern: '^CLAIM '
-              example: 'CLAIM one'
           - kind: blockquote
-            example: 'One quoted line.'
       - kind: prose
         max: { hard: 1, when-at-limit: 'Put the rest in the preceding claims.' }
         each:
           pattern: '^CLOSE '
-          example: 'CLOSE one'
   - heading: Free Order
     level: 2
-    guidance: Two quotes whose order the schema frees.
     blocks-ordered: false
     blocks:
       - kind: blockquote
         each:
           pattern: '^NOTE: '
-          example: 'NOTE: one'
       - kind: blockquote
         each:
           pattern: '^WARNING: '
-          example: 'WARNING: one'
   - heading: Bounded Run
     level: 2
-    guidance: An optional run of asides, then the claim.
     blocks:
       - kind: prose
         optional: true
         max: { hard: 2, when-at-limit: 'Fold the rest into the claim.' }
         each:
           pattern: '^ASIDE '
-          example: 'ASIDE one'
       - kind: prose
         max: { hard: 1, when-at-limit: 'Write another claim in a document of its own.' }
         each:
           pattern: '^CLAIM '
-          example: 'CLAIM one'
 ````
 ";
 
@@ -170,7 +153,11 @@ CLAIM two.
 ";
 
 fn shapes(tree: &TempTree, body: &str) {
-    tree.write("knowledge/schemas/shapes.md", SHAPES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/shapes.schema.md",
+        SHAPES_SCHEMA,
+        examples::SHAPES,
+    );
     tree.write(
         "knowledge/hard.md",
         &format!("---\ntype: Shapes\nid: hard\ntitle: Hard\n---\n\n{body}"),
@@ -185,7 +172,7 @@ fn every_shape_a_position_claiming_on_kind_could_not_express() {
     let mine: Vec<&sokf_core::Finding> = report
         .errors
         .iter()
-        .filter(|f| f.path.file_name() == "hard.md" || f.path.file_name() == "shapes.md")
+        .filter(|f| f.path.file_name() == "hard.md" || f.path.file_name() == "shapes.schema.md")
         .collect();
     assert!(mine.is_empty(), "{}", json(&report));
 }
@@ -231,17 +218,13 @@ sections:
     blocks: []
   - heading: In The Way
     level: 2
-    guidance: The fence, whatever stands before it.
     blocks:
       - kind: code
-        example: 'done'
         lang: [text]
   - heading: Nothing Fits
     level: 2
-    guidance: The fence, where the body holds none.
     blocks:
       - kind: code
-        example: 'done'
         lang: [text]
 ````
 ";
@@ -253,7 +236,11 @@ sections:
 #[test]
 fn a_block_in_the_way_is_reported_once_and_the_position_waits() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/stray.md", STRAY_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stray.schema.md",
+        STRAY_SCHEMA,
+        examples::STRAY,
+    );
     tree.write(
         "knowledge/stray.md",
         "---\ntype: Stray\nid: stray\ntitle: Stray\n---\n\n# Stray\n\n## In The Way\n\nA paragraph in the way.\n\n```text\nkept\n```\n\n## Nothing Fits\n\nA paragraph and no fence.\n",
@@ -290,36 +277,34 @@ sections:
     blocks: []
   - heading: Tagged
     level: 2
-    guidance: The inputs, then the output.
     blocks:
       - kind: code
-        example: 'a: 1'
         repeat: true
         lang: [yaml]
       - kind: code
-        example: 'done'
         lang: [text]
   - heading: Warned
     level: 2
-    guidance: A note that need not end in a period, then the warning.
     blocks:
       - kind: blockquote
         optional: true
         each:
           pattern: '\.$'
-          example: 'One.'
           severity: warn
       - kind: blockquote
         each:
           pattern: '^WARNING: '
-          example: 'WARNING: one'
 ````
 ";
 
 #[test]
 fn a_refusal_says_why_and_a_warning_keeps_its_block() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/refusal.md", REFUSAL_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/refusal.schema.md",
+        REFUSAL_SCHEMA,
+        examples::REFUSAL,
+    );
     tree.write(
         "knowledge/refused.md",
         "---\ntype: Refusal\nid: refused\ntitle: Refused\n---\n\n# Refused\n\n## Tagged\n\n```text\ndone\n```\n\n```yaml\na: 1\n```\n\n## Warned\n\n> A note without a period\n\n> WARNING: mind the gap.\n",
@@ -382,7 +367,6 @@ sections:
           template: '${id:requirement-id}: the one item'
           key: id
           unique: repository
-          example: "AC-1: the one item"
 ````
 "#;
 
@@ -390,7 +374,11 @@ sections:
 fn a_refusal_leaves_no_capture_and_no_repair() {
     let tree = TempTree::fixture("clean");
     tree.take_requirement_formats();
-    tree.write("knowledge/schemas/leak.md", LEAK_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/leak.schema.md",
+        LEAK_SCHEMA,
+        examples::LEAK,
+    );
     // The item satisfies the second position and not the first, so the
     // first position refuses it. Its `text` would produce a repair, and the
     // validator must discard that repair with the refusal. A leaked repair
@@ -429,17 +417,19 @@ sections:
         max: { hard: 4, when-at-limit: 'Fold the rest into the claim.' }
         each:
           pattern: '^ASIDE '
-          example: 'ASIDE one'
       - kind: prose
         max: { hard: 1, when-at-limit: 'Write another claim in a document of its own.' }
         each:
           pattern: '^CLAIM '
-          example: 'CLAIM one'
 ````
 ";
 
 fn bounded(tree: &TempTree, name: &str, body: &str) {
-    tree.write("knowledge/schemas/bounded.md", BOUNDED_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/bounded.schema.md",
+        BOUNDED_SCHEMA,
+        examples::BOUNDED,
+    );
     tree.write(
         &format!("knowledge/{name}.md"),
         &format!("---\ntype: Bounded\nid: {name}\ntitle: Doc\n---\n\n# Doc\n\n{body}"),
@@ -524,19 +514,21 @@ sections:
             max: { hard: 1, when-at-limit: 'Open another group for the next A line.' }
             each:
               pattern: '^A '
-              example: 'A one'
           - kind: prose
             max: { hard: 1, when-at-limit: 'Open another group for the next B line.' }
             each:
               pattern: '^B '
-              example: 'B one'
 ````
 ";
 
 #[test]
 fn a_repetition_that_fails_puts_the_run_back_together() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/grouprun.md", GROUP_RUN_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/grouprun.schema.md",
+        GROUP_RUN_SCHEMA,
+        examples::GROUP_RUN,
+    );
     // The document holds one whole repetition, then two paragraphs that
     // can't make another. The second repetition divides the run before it
     // fails. Its opening paragraph belongs to the group, so the group keeps
@@ -561,7 +553,7 @@ fn a_repetition_that_fails_puts_the_run_back_together() {
 /// tests were written, because the repository's own copy now comes from a
 /// pack and changes with it. Its stories put an optional `Planned:` paragraph
 /// and an optional blockquote between two required kinds of paragraph.
-const STORIES_SCHEMA: &str = include_str!("../fixtures/schemas/stories.md");
+const STORIES_SCHEMA: &str = include_str!("../fixtures/schemas/stories.schema.md");
 
 /// `STORIES_DOCUMENT` is a document of `STORIES_SCHEMA` with every optional
 /// part written.
@@ -615,7 +607,11 @@ Contracts: [PLUMB][sokf:contract-plumbing].
 fn an_optional_block_before_an_earlier_one_is_reported_out_of_place() {
     let tree = TempTree::fixture("clean");
     tree.take_requirement_formats();
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        examples::STORIES,
+    );
     // The document is the scaffold of the schema that `sokf new` wrote
     // before 0.9, with its guidance and its markers gone.
     let rel = "knowledge/stories/stories-assets.md".to_string();
@@ -641,7 +637,7 @@ fn an_optional_block_before_an_earlier_one_is_reported_out_of_place() {
     assert_eq!(
         mine,
         vec![
-            "22: the prose block is out of place; the blocks are in the order the schema lists them (schema schema-stories, section \"${id:story-id} ${:article} ${:user} can ${}\" block 2) (TLMD_169)",
+            "22: the prose block is out of place (schema schema-stories, section \"${id:story-id} ${:article} ${:user} can ${}\" block 2) (TLMD_169)",
         ],
         "{moved}"
     );

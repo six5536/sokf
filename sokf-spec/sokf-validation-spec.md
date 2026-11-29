@@ -3,7 +3,7 @@ type: SokfValidationSpecification
 id: sokf-validation-spec
 title: "SOKF: Validation specification"
 description: How a validator checks a knowledge store, what it reports, and what its fix repairs.
-version: "0.7"
+version: "0.8"
 status: draft
 ---
 
@@ -48,14 +48,12 @@ The validator runs one deterministic check, the document check, on the working t
 - <a id="sokf_validation_4"></a>SOKF_VALIDATION_4 [unwanted]: IF a link uses a custom relationship, THEN the validator SHALL report a warning.
 - <a id="sokf_validation_6"></a>SOKF_VALIDATION_6 [unwanted]: IF a document breaks a schema rule or entry that declares `severity: warn`, THEN the validator SHALL report a warning.
 - <a id="sokf_validation_7"></a>SOKF_VALIDATION_7 [unwanted]: IF a document contains a `sokf:optional` region, THEN the validator SHALL report a warning.
-- <a id="sokf_validation_40"></a>SOKF_VALIDATION_40 [unwanted]: IF a scaffold omits a part that its schema allows, THEN the validator SHALL report a warning on the schema.
 - <a id="sokf_validation_41"></a>SOKF_VALIDATION_41 [unwanted]: IF the schema of a document does not conform to the grammar, THEN the validator SHALL report a failure on the document and run none of its schema checks.
 - <a id="sokf_validation_8"></a>SOKF_VALIDATION_8 [unwanted]: IF a unit does not match a template, THEN the validator SHALL report the column where the text stops matching.
 - <a id="sokf_validation_9"></a>SOKF_VALIDATION_9 [unwanted]: IF a unit does not match a template, THEN the validator SHALL report what the template expects at that column.
-- <a id="sokf_validation_10"></a>SOKF_VALIDATION_10 [unwanted]: IF a unit does not match a template, THEN the validator SHALL report the example of the template.
+- <a id="sokf_validation_10"></a>SOKF_VALIDATION_10 [unwanted]: IF a unit does not match a template, THEN the validator SHALL report the line that the template's rule took in an example of the schema, or else the example of the format that the rule binds.
 - <a id="sokf_validation_11"></a>SOKF_VALIDATION_11 [ubiquitous]: the validator SHALL check an asset and its sidecar using only their filenames, their frontmatter, the schemas, and whether files exist.
 - <a id="sokf_validation_12"></a>SOKF_VALIDATION_12 [ubiquitous]: the validator SHALL read the content of an asset only for an include block that refers to it.
-- <a id="sokf_validation_13"></a>SOKF_VALIDATION_13 [ubiquitous]: the validator SHALL write no scaffold into a Schema document.
 - <a id="sokf_validation_50"></a>SOKF_VALIDATION_50 [ubiquitous]: the validator SHALL read for markers each repository file outside every knowledge store, except a git-ignored or excluded file, or one with a NUL byte in its first 8 KB.
 - <a id="sokf_validation_51"></a>SOKF_VALIDATION_51 [unwanted]: IF a marker uses a custom relationship, THEN the validator SHALL report a warning.
 - <a id="sokf_validation_57"></a>SOKF_VALIDATION_57 [unwanted]: IF a `sokf:` body link cites a document whose `status` is `deprecated`, or a key of such a document, THEN the validator SHALL report a warning at the line of the link.

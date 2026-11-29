@@ -1,14 +1,25 @@
-// Runs the fast tests, the long tests when given `long`, the tests that only CI can
-// run when given `ci`, or the tests that only a developer's machine runs when given
-// `local`, and warns if the fast, the long, or the local tests take longer than their
-// limit. Outside CI, it skips the CI tier and says so, because a test of that tier can
-// change the settings of the machine that it runs on. In CI, it skips the local tier
-// and says so, because a test of that tier, such as a measure of scale, would cost its
-// time on every platform of CI. In CI, it runs the tests with nextest's profile `ci`,
-// which the Rust pack's `.config/nextest.toml` sets to report every failure rather
-// than stop at the first.
+// Runs the fast tests, the long tests when given `long`, the tests of the
+// documentation's examples when given `doc`, the tests that only CI can run when given
+// `ci`, the tests that only a developer's machine runs when given `local`, or each of
+// the five tiers in that order when given `platform`, and warns if
+// the fast, the long, or the local tests take longer than their limit. Outside CI, it
+// skips the CI tier and says so, because a test of that tier can change the settings of
+// the machine that it runs on. In CI, it skips the local tier and says so, because a
+// test of that tier, such as a measure of scale, would cost its time on every platform
+// of CI. In CI, it runs the tests with nextest's profile `ci`, which the Rust pack's
+// `.config/nextest.toml` sets to report every failure rather than stop at the first.
 //
-// Usage: run-tests.mts [fast|long|ci|local]
+// With --coverage, the same tests run with their coverage measured. The script sets
+// TEST_COVERAGE for the test tasks, to `start` in the first tier that runs and to
+// `continue` in each later one, so that the task of a language that measures coverage
+// runs its tests on a build that counts lines and begins its counts anew at the start.
+// Every other test task runs as it does without the option. After the tests pass, the
+// script runs each task coverage:report:<name>, which reports what the tests covered.
+// A run with coverage builds its tests first, so no limit of time applies to it. The
+// doc tier runs without coverage, and says so, because the tools that measure a
+// language's tests don't measure the examples of its documentation.
+//
+// Usage: run-tests.mts [fast|long|doc|ci|local|platform] [--coverage]
 
 import { spawnSync } from "node:child_process";
 import process from "node:process";
@@ -47,14 +58,31 @@ export function childEnv(env: Env): Env {
   return { ...env, NEXTEST_PROFILE: "ci" };
 }
 
+// A run with --coverage sets TEST_COVERAGE, and an empty value counts as unset.
+export function inCoverage(env: Env): boolean {
+  return (env.TEST_COVERAGE ?? "") !== "";
+}
+
+// The run of a tier whose limit a run with coverage sets aside. The limit is read
+// first, so that a bad one fails with coverage too.
+function measured(task: string, variable: string, seconds: number, env: Env): TierRun {
+  const run = limited(task, variable, seconds, env);
+  return inCoverage(env) ? { task } : run;
+}
+
+// The pattern of the members of the doc tier.
+const docTask = "test:doc:*";
+
 // What the tier `tier` runs in the environment `env`: the pattern of the tier's
 // members, which mise runs together, or the message of a skipped tier.
 export function tierRun(tier: string | undefined, env: Env): TierRun {
   switch (tier ?? "fast") {
     case "fast":
-      return limited("test:fast:*", "TEST_FAST_TOTAL_SECONDS", 15, env);
+      return measured("test:fast:*", "TEST_FAST_TOTAL_SECONDS", 15, env);
     case "long":
-      return limited("test:long:*", "TEST_LONG_TOTAL_SECONDS", 60, env);
+      return measured("test:long:*", "TEST_LONG_TOTAL_SECONDS", 60, env);
+    case "doc":
+      return { task: docTask };
     case "ci":
       if (!inCi(env)) {
         return {
@@ -75,40 +103,91 @@ export function tierRun(tier: string | undefined, env: Env): TierRun {
       return run;
     }
     default:
-      throw new RangeError(`the tier must be fast, long, ci, or local, not ${tier}`);
+      throw new RangeError(`the tier must be fast, long, doc, ci, local, or platform, not ${tier}`);
   }
 }
 
+export interface Options {
+  tier: string | undefined;
+  coverage: boolean;
+}
+
+// The tier and the option that the arguments `args` name.
+export function parseOptions(args: string[]): Options {
+  const tiers = args.filter((arg) => arg !== "--coverage");
+  if (tiers.length > 1) {
+    throw new RangeError(`one tier at most, not ${tiers.join(" and ")}`);
+  }
+  return { tier: tiers.at(0), coverage: tiers.length < args.length };
+}
+
+// The tiers that the tier `tier` runs, in their order.
+export function tiersOf(tier?: string): (string | undefined)[] {
+  return tier === "platform" ? ["fast", "long", "doc", "ci", "local"] : [tier];
+}
+
+// The task of the tasks that report the coverage after the tests of a run with
+// --coverage.
+export const reportTask = "coverage:report:*";
+
+// Runs the task `task` in the environment `env`, and returns its exit code.
+function runTask(task: string, env: Env): number {
+  const result = spawnSync("mise", ["run", "-q", task], { env, stdio: "inherit" });
+  if (result.error !== undefined) {
+    console.error(`run-tests: mise run ${task} didn't start: ${result.error.message}`);
+    return 1;
+  }
+  return result.status ?? 1;
+}
+
 function main(): number {
-  let run: TierRun;
+  let runs: TierRun[];
+  let coverage: boolean;
+  const env = childEnv(process.env);
+  // The environment of the doc tier, which runs without coverage.
+  const plain = { ...env };
+  delete plain.TEST_COVERAGE;
   try {
-    run = tierRun(process.argv[2], process.env);
+    const options = parseOptions(process.argv.slice(2));
+    coverage = options.coverage;
+    if (coverage) {
+      env.TEST_COVERAGE = "start";
+    } else {
+      delete env.TEST_COVERAGE;
+    }
+    runs = tiersOf(options.tier).map((tier) => tierRun(tier, tier === "doc" ? plain : env));
   } catch (error) {
     console.error(`run-tests: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
   }
-  if ("skipped" in run) {
-    console.log(run.skipped);
-    return 0;
+  // Whether a tier ran with its coverage measured, so that a report has counts to read.
+  let counted = false;
+  for (const run of runs) {
+    if ("skipped" in run) {
+      console.log(run.skipped);
+      continue;
+    }
+    const measures = coverage && run.task !== docTask;
+    if (coverage && !measures) {
+      console.log("test:doc: the doc tier runs without coverage.");
+    }
+    const start = performance.now();
+    const status = runTask(run.task, measures || !coverage ? env : plain);
+    const seconds = (performance.now() - start) / 1000;
+    if (run.limit !== undefined && seconds > run.limit.seconds) {
+      console.warn(
+        `Warning: ${run.task} took ${seconds.toFixed(1)}s, over the limit of ${run.limit.seconds}s in ${run.limit.variable}.`,
+      );
+    }
+    if (status !== 0) {
+      return status;
+    }
+    if (measures) {
+      env.TEST_COVERAGE = "continue";
+      counted = true;
+    }
   }
-
-  const start = performance.now();
-  const result = spawnSync("mise", ["run", "-q", run.task], {
-    env: childEnv(process.env),
-    stdio: "inherit",
-  });
-  const seconds = (performance.now() - start) / 1000;
-  if (result.error !== undefined) {
-    console.error(`run-tests: mise run ${run.task} didn't start: ${result.error.message}`);
-    return 1;
-  }
-
-  if (run.limit !== undefined && seconds > run.limit.seconds) {
-    console.warn(
-      `Warning: ${run.task} took ${seconds.toFixed(1)}s, over the limit of ${run.limit.seconds}s in ${run.limit.variable}.`,
-    );
-  }
-  return result.status ?? 1;
+  return counted ? runTask(reportTask, env) : 0;
 }
 
 // exitCode, not exit, so that a message to a pipe is written in full first.

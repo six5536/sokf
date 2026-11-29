@@ -23,7 +23,7 @@ frontmatter:
   type:
     const: Grammar
   version:
-    template: '${:int}.${:int}'
+    template: "${:int}.${:int}"
     example: "0.4"
     guidance: The version is the value of `version` in the grammar file, so that a reader knows which version of the grammar the guide describes.
 
@@ -38,26 +38,26 @@ sections:
     blocks:
       - kind: prose
         example:
-          - 'This guide is for anyone who writes plumbing rules, the rules that say where the plumber sends each message.'
-          - 'The file `/mnt/plumb/rules` contains the rules in use, and a write to that file changes them at once. The rules are written in a pattern-action language. This guide explains that language one construct at a time. Its last section is a reference table of the guide''s verbs and their objects.'
+          - "This guide is for anyone who writes plumbing rules, the rules that say where the plumber sends each message."
+          - "The file `/mnt/plumb/rules` contains the rules in use, and a write to that file changes them at once. The rules are written in a pattern-action language. This guide explains that language one construct at a time. Its last section is a reference table of the guide's verbs and their objects."
       - kind: bullet-list
         guidance: >
           A contents list follows the opening, with one item for each section in order, so
           that a reader sees the whole guide before reading any section. Each item links to
           the anchor of its section, which is the section's number.
         each:
-          template: '[${}](#${:int})'
+          template: "[${}](#${:int})"
           example:
-            - '[1. Rule sets](#1)'
-            - '[2. Objects and verbs](#2)'
-            - '[3. Patterns](#3)'
-            - '[4. Variables](#4)'
-            - '[5. Actions](#5)'
-            - '[6. Included rules](#6)'
-            - '[7. Pitfalls](#7)'
-            - '[8. Reference](#8)'
+            - "[1. Rule sets](#1)"
+            - "[2. Objects and verbs](#2)"
+            - "[3. Patterns](#3)"
+            - "[4. Variables](#4)"
+            - "[5. Actions](#5)"
+            - "[6. Included rules](#6)"
+            - "[7. Pitfalls](#7)"
+            - "[8. Reference](#8)"
 
-  - heading: { template: '${n:int}. ${}', key: n, example: "1. Rule sets" }
+  - heading: { template: "${n:int}. ${}", key: n, example: "1. Rule sets" }
     level: 2
     repeat: true
     subheadings-open: true
@@ -125,25 +125,25 @@ sections:
         optional: true
         repeat: true
         example:
-          - 'A rule set is a group of rules on consecutive lines, and a blank line ends the set. The plumber tries the rule sets in the order of the file. The action rules of the first set whose patterns all succeed say where the message goes.'
+          - "A rule set is a group of rules on consecutive lines, and a blank line ends the set. The plumber tries the rule sets in the order of the file. The action rules of the first set whose patterns all succeed say where the message goes."
       - kind: bullet-list
         optional: true
         repeat: true
         example:
-          - 'A pattern rule, such as `type is text`, tests the message (§3).'
-          - 'An action rule, such as `plumb to edit`, says where the message goes (§5).'
-          - 'A line that begins with `#` is a comment, and the plumber ignores it.'
+          - "A pattern rule, such as `type is text`, tests the message (§3)."
+          - "An action rule, such as `plumb to edit`, says where the message goes (§5)."
+          - "A line that begins with `#` is a comment, and the plumber ignores it."
       - kind: numbered-list
         optional: true
         repeat: true
         example:
-          - 'The plumber selects the next rule set of the file.'
-          - 'The plumber applies each pattern rule of the set to the message, in order.'
-          - 'When every pattern rule succeeds, the plumber carries out the action rules of the set and stops.'
+          - "The plumber selects the next rule set of the file."
+          - "The plumber applies each pattern rule of the set to the message, in order."
+          - "When every pattern rule succeeds, the plumber carries out the action rules of the set and stops."
       - kind: blockquote
         optional: true
         repeat: true
-        example: 'When no rule set matches and the message names no port, the write to `/mnt/plumb/send` fails with the error `no matching plumb rule`.'
+        example: "When no rule set matches and the message names no port, the write to `/mnt/plumb/send` fails with the error `no matching plumb rule`."
       - kind: table
         optional: true
         repeat: true
@@ -152,8 +152,8 @@ sections:
         example-columns: [Verb, Objects, Meaning]
         each:
           example:
-            - '`is` | any but `plumb` | The object equals the argument.'
-            - '`to` | `plumb` | The message goes to the port.'
+            - "`is` | any but `plumb` | The object equals the argument."
+            - "`to` | `plumb` | The message goes to the port."
       - kind: code
         optional: true
         repeat: true
@@ -167,5 +167,4 @@ sections:
           data set $file
           attr add addr=$2
           plumb to edit
-
 ````

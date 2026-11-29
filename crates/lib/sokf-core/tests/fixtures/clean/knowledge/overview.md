@@ -33,4 +33,4 @@ CLI-1: AS A developer, I WANT configuration loaded from a file, SO THAT I don't 
 
 [sokf:#cli-1]: /knowledge/req-cli.md#cli-1
 [sokf:req-cli#acceptance-criteria]: /knowledge/req-cli.md#acceptance-criteria
-[sokf:schema-requirement]: /knowledge/schemas/requirement.md
+[sokf:schema-requirement]: /knowledge/schemas/requirement.schema.md

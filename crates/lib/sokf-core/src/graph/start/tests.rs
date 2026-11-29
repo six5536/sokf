@@ -11,7 +11,7 @@ fn temp(name: &str) -> PathBuf {
     for (rel, text) in [
         (
             "knowledge/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: k\nscope: test\n",
+            "sokf: \"0.8\"\nname: k\nscope: test\n",
         ),
         (
             "knowledge/core/a.md",
@@ -28,7 +28,7 @@ fn temp(name: &str) -> PathBuf {
         ),
         (
             "other/manifest.sokf.yaml",
-            "sokf: \"0.7\"\nname: o\nscope: test\n",
+            "sokf: \"0.8\"\nname: o\nscope: test\n",
         ),
         ("other/n.md", "---\ntype: Note\nid: a\n---\n\n# N\n"),
         ("src/a.rs", ""),

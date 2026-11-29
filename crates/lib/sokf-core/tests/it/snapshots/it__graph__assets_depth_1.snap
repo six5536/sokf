@@ -115,7 +115,7 @@ expression: "json(&tree, query(&[], 1))"
     },
     {
       "kind": "document",
-      "path": "/knowledge/schemas/dataset.md",
+      "path": "/knowledge/schemas/dataset.schema.md",
       "type": "Schema",
       "id": "schema-dataset",
       "title": "Dataset Schema",
@@ -124,7 +124,7 @@ expression: "json(&tree, query(&[], 1))"
     },
     {
       "kind": "document",
-      "path": "/knowledge/schemas/image.md",
+      "path": "/knowledge/schemas/image.schema.md",
       "type": "Schema",
       "id": "schema-image",
       "title": "Image Schema",
@@ -133,7 +133,7 @@ expression: "json(&tree, query(&[], 1))"
     },
     {
       "kind": "document",
-      "path": "/knowledge/schemas/note.md",
+      "path": "/knowledge/schemas/note.schema.md",
       "type": "Schema",
       "id": "schema-note",
       "title": "Note Schema",

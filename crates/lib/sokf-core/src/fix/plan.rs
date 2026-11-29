@@ -20,9 +20,11 @@ use crate::{
     index,
     markdown::{Body, IncludeTarget, LinkTarget, sokf_label},
     model::{
-        KeyIndex,
+        Document, KeyIndex, ParseMode, SchemaDocument, SchemaRef,
         keys::{self, Label},
+        parse_source,
     },
+    source,
 };
 
 /// `Rewrite` is the new text of a file.
@@ -120,7 +122,7 @@ pub fn plan(
         )?;
     }
     for (k, knowledge) in model.knowledges.iter().enumerate() {
-        for schema in &knowledge.schemas {
+        for (i, schema) in knowledge.schemas.iter().enumerate() {
             // A schema that the run didn't read is a placeholder from the
             // cache store, with no text, so the plan never rewrites it.
             if !schema.loaded
@@ -129,17 +131,30 @@ pub fn plan(
             {
                 continue;
             }
+            // `schema-document` governs a Schema document only up to the
+            // line that closes its fence, and captures no key and binds no
+            // text there, so the plan takes no repair and no anchor from it,
+            // and keeps each anchor of the guidance as written. It still
+            // writes the includes and the definition block of the whole
+            // file (SOKF_SCHEMA_15, SOKF_SCHEMA_111).
             let view = check::doc_view(&schema.doc);
             plan_file(
                 &mut out,
                 view,
-                Some(&compiled.schema_document),
+                None,
                 &States::default(),
                 &ctx(Some(k)),
                 schema.doc.source.eol,
                 scope,
                 &remap,
             )?;
+            let r = SchemaRef {
+                knowledge: k,
+                index: i,
+            };
+            if let Some(compiled) = compiled.schema(r) {
+                plan_examples(&mut out, schema, compiled, &ctx(Some(k)), scope)?;
+            }
         }
     }
     for file in &model.additional {
@@ -166,6 +181,67 @@ pub fn plan(
     out.creates.sort_by(|a, b| a.path.cmp(&b.path));
     out.moves.sort_by(|a, b| a.from.cmp(&b.from));
     Ok(out)
+}
+
+/// `plan_examples` plans the anchors of each example of the Schema document
+/// `document`, whose compiled schema is `schema`, where the scope holds the
+/// example or its schema. The engine checks the example at its states, with
+/// the rules that read the repository turned off, as the check of the schema
+/// does, and the plan writes the anchor of each key that the example
+/// captures where its anchors are stale. It writes nothing else of the
+/// example, because the example's links and includes name the files of
+/// another project.
+// sokf-implements: EXT-1_AC-10
+fn plan_examples(
+    out: &mut FixPlan,
+    document: &SchemaDocument,
+    schema: &SokfSchema,
+    ctx: &Ctx<'_>,
+    scope: &Scope,
+) -> Result<()> {
+    let ctx = Ctx {
+        example: true,
+        ..*ctx
+    };
+    for path in &document.examples {
+        if !scope.contains(path) && !scope.contains(&document.doc.path) {
+            continue;
+        }
+        // The check of the schema reports an example that can't be read.
+        let Ok(source) = source::load(&ctx.model.tree.root, path) else {
+            continue;
+        };
+        let parsed = parse_source(&source, ParseMode::Document);
+        let doc = Document::new(source, parsed);
+        let states = check::states_of(doc.frontmatter.as_ref(), schema);
+        let view = check::doc_view(&doc);
+        let checked = check::check_against(view, schema, &states, &ctx, Locator::schema(""));
+        if !checked.anchors_stale {
+            continue;
+        }
+        let anchors = AnchorEdit {
+            body: &doc.body,
+            placements: &checked.anchors,
+            text: &doc.source.text,
+            renames: &[],
+        };
+        let text = rewrite(
+            &doc.source.text,
+            &doc.segments,
+            Vec::new(),
+            &[],
+            &[],
+            Some(&anchors),
+        )?;
+        if text != doc.source.text {
+            out.rewrites.push(Rewrite {
+                path: path.clone(),
+                text,
+                eol: doc.source.eol,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// `plan_moves` plans the move of each document in `scope`, and in `only`

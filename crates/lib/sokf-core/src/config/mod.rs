@@ -19,7 +19,5 @@ pub use format::{FormatConfig, FormatRule, format_config};
 pub use formats::{FORMATS_DIR, RepoFormats, load_repo_formats};
 pub use root::{PathArg, Scope, discover_root, resolve_paths};
 pub use roots_d::registry_files_lenient;
-#[cfg(test)]
-pub(crate) use texts::UNITS;
-pub(crate) use texts::{LABELS, fill_template, placeholders};
+pub(crate) use texts::LABELS;
 pub use texts::{Texts, load_texts, texts_files_lenient};

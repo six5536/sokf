@@ -1,13 +1,16 @@
 extension: sokf
 extends: tramlines-md
-version: "0.8"
+version: "0.9"
 doc: >
   This file holds what SOKF adds to the tramlines-md grammar, which lays the Markdown
   format on the tramlines core grammar (tramlines specifications). Together they are
   the language in which SOKF schemas are written (schema specification §9). A validator applies the structural checks of the grammar and of this file
   together. This file adds only two things. The first is `schema-document`, the schema
-  that governs Schema documents. Schema documents are the `.md` files in `schemas/` at
-  the knowledge root other than `index.md` (format specification §2). The second is the
+  that governs Schema documents. Schema documents are the files in `schemas/` at the
+  knowledge root whose names end in `.schema.md`, such as `issue.schema.md` (format
+  specification §2). `schema-document` governs a Schema document up to the line that
+  closes its fence, and the rest of the body is the schema's guidance (schema
+  specification §2). The second is the
   set of keys, rule maps, and values under `schema` that SOKF adds to a schema's
   vocabulary. The fenced block of a Schema document is a schema, and the validator
   checks it against the merged vocabulary.
@@ -22,26 +25,11 @@ schema-document:
   frontmatter:
     type:
       const: Schema
-    description:
-      example: A one-section note.
+    description: {}
   preamble:
-    guidance: The document holds only the schema, in one fence, and has no heading.
     blocks:
       - kind: code
         lang: yaml
-        fence: 4
-        example: |
-          line-limit: 40
-          frontmatter:
-            type:
-              const: Note
-          sections:
-            - heading: { from: title }
-              level: 1
-              blocks:
-                - kind: prose
-                  max: { soft: 3, when-at-limit: "Start another note for the rest." }
-                  example: Milk, bread, and the good coffee.
 # sokf:end schema-document
 
 # sokf:begin schema-keys
@@ -163,7 +151,7 @@ schema:
         from which `sokf new` makes a new document's id.
     types:
       doc: SOKF reserves the reference types `store` and `ref` too (schema specification §7).
-# sokf:end schema-keys
+  # sokf:end schema-keys
   # sokf:begin heading
   heading:
     keys:
@@ -251,9 +239,6 @@ schema:
       only:
         type: condition
         doc: "`only` works as a section's `only` does."
-      guidance:
-        type: string
-        doc: "`guidance` says why the edge exists. A scaffold writes it as a YAML comment line before the edge, and the guide of a document prints it for the rule."
   # sokf:end link
   # sokf:begin path-plan
   path-plan:

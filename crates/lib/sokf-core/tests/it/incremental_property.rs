@@ -143,26 +143,30 @@ fn apply(tree: &TempTree, step: &Step) {
             ),
         ),
         Step::Schema => {
-            let t = tree.read("knowledge/schemas/decision.md");
-            edit(tree, "knowledge/schemas/decision.md", &format!("{t}\n"));
+            let t = tree.read("knowledge/schemas/decision.schema.md");
+            edit(
+                tree,
+                "knowledge/schemas/decision.schema.md",
+                &format!("{t}\n"),
+            );
         }
         Step::SchemaRule => {
-            let t = tree.read("knowledge/schemas/decision.md");
+            let t = tree.read("knowledge/schemas/decision.schema.md");
             let edited = if t.contains("hard: 8") {
                 t.replacen("hard: 8", "hard: 1", 1)
             } else {
                 t.replacen("hard: 1", "hard: 8", 1)
             };
-            edit(tree, "knowledge/schemas/decision.md", &edited);
+            edit(tree, "knowledge/schemas/decision.schema.md", &edited);
         }
         Step::SchemaType => {
-            let t = tree.read("knowledge/schemas/decision.md");
+            let t = tree.read("knowledge/schemas/decision.schema.md");
             let edited = if t.contains("const: Decision\n") {
                 t.replacen("const: Decision\n", "const: Choice\n", 1)
             } else {
                 t.replacen("const: Choice\n", "const: Decision\n", 1)
             };
-            edit(tree, "knowledge/schemas/decision.md", &edited);
+            edit(tree, "knowledge/schemas/decision.schema.md", &edited);
         }
         Step::Formats(name) => edit(
             tree,

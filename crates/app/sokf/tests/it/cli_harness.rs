@@ -503,15 +503,16 @@ fn every_harness_writes_the_same_block_with_or_without_the_hook() {
     let agents = installed_block(&["agents"], "AGENTS.md", None);
     assert_eq!(without, claude);
     assert_eq!(agents, claude);
-    // The block is the four lines of `harness/instructions.md`, after its
-    // blank line, whatever parts the harness installs.
+    // The block is the lines of `harness/instructions.md`, between the blank
+    // line after the opening marker and the blank line before the closing
+    // one, whatever parts the harness installs.
     assert_eq!(
         claude,
         "<!-- sokf:harness -->\n\n\
-         If a repo contains `/.sokf/config.toml` it holds SOKF knowledge stores:\n\
+         If a repo contains `/.sokf/config.toml` it holds SOKF knowledge stores:\n\n\
          - Before doing anything in a knowledge store, read the `sokf` skill.\n\
          - Before modifying or to explain a knowledge store document, use `sokf guide <PATH> (--state <KEY>=<STATE>)`, to read the update guidance to follow when writing.\n\
-         - Before you end a turn, run `sokf validate --fix` and fix every error it reports.\n"
+         - Before you end a turn, run `sokf validate --fix` and fix every error it reports.\n\n"
     );
 }
 

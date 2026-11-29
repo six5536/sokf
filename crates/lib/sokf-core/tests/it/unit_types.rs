@@ -29,9 +29,23 @@ sections:
           pattern: '^(?P<id>CLI-\d+): .+$'
           key: id
           unique: knowledge
-          example: 'CLI-1: the command prints the graph'
 ````
 ";
+
+/// The example of `CONTRACT_SCHEMA`.
+const CONTRACT_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Contract
+id: contract-example
+title: Contract example
+---
+
+# Contract example
+
+- <a id="cli-1"></a>CLI-1: the command prints the graph
+"#,
+)];
 
 /// The schema of an issue, which a story must not name as its contract.
 const ISSUE_SCHEMA: &str = r"---
@@ -50,9 +64,23 @@ sections:
     level: 1
     blocks:
       - kind: prose
-        example: The portal shows the spending of each team.
 ````
 ";
+
+/// The example of `ISSUE_SCHEMA`.
+const ISSUE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Issue
+id: issue-example
+title: Issue example
+---
+
+# Issue example
+
+The portal shows the spending of each team.
+",
+)];
 
 /// The schema of a story, whose `Contracts:` line links only contracts.
 const STORIES_SCHEMA: &str = r"---
@@ -73,22 +101,49 @@ sections:
       - kind: prose
         sequence:
           - pattern: '^A user can .+\.$'
-            example: A user can print the graph.
           - pattern: '^Contracts: .+\.$'
             to-type: Contract
-            example: 'Contracts: [CLI][sokf:contract-cli].'
 ````
 ";
+
+/// The example of `STORIES_SCHEMA`.
+const STORIES_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Stories
+id: stories-example
+title: Stories example
+---
+
+# Stories example
+
+A user can print the graph.
+
+Contracts: [CLI][sokf:contract-cli].
+",
+)];
 
 fn tree(contracts: &str) -> TempTree {
     let tree = TempTree::empty("unit-types");
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: unit-types\nscope: test\n",
+        "sokf: \"0.8\"\nname: unit-types\nscope: test\n",
     );
-    tree.write("knowledge/schemas/contract.md", CONTRACT_SCHEMA);
-    tree.write("knowledge/schemas/issue.md", ISSUE_SCHEMA);
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
+        CONTRACT_SCHEMA,
+        CONTRACT_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/issue.schema.md",
+        ISSUE_SCHEMA,
+        ISSUE_EXAMPLES,
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/contract-cli.md",
         "---\ntype: Contract\nid: contract-cli\ntitle: CLI\n---\n\n# CLI\n\n- CLI-6: the command prints the graph\n",
@@ -133,7 +188,7 @@ fn a_link_to_a_document_of_another_type_is_an_error_at_its_line() {
         assert_eq!(
             typed(&tree, mode),
             [
-                "11: `[sokf:issue-001-feature-spending-portal]` links a document of type `Issue`, but its rule accepts only a link to a document of type `Contract` (schema schema-stories, `to-type` of the rule at line 20)"
+                "11: `[sokf:issue-001-feature-spending-portal]` links a document of type `Issue`, but its rule accepts only a link to a document of type `Contract` (schema schema-stories, `to-type` of the rule at line 19)"
             ],
             "{mode:?}"
         );
@@ -174,9 +229,22 @@ fn a_link_with_a_fragment_counts_by_the_type_of_its_document() {
 fn a_change_of_the_target_type_reaches_a_cached_story() {
     let tree = tree("Contracts: [CLI-6][sokf:#cli-6].");
     assert_eq!(typed(&tree, CacheMode::On), Vec::<String>::new());
-    tree.write(
-        "knowledge/schemas/contract.md",
+    tree.write_schema(
+        "knowledge/schemas/contract.schema.md",
         &CONTRACT_SCHEMA.replace("const: Contract", "const: Spec"),
+        &[(
+            "",
+            r#"---
+type: Spec
+id: spec-example
+title: Spec example
+---
+
+# Spec example
+
+- <a id="cli-1"></a>CLI-1: the command prints the graph
+"#,
+        )],
     );
     tree.write(
         "knowledge/contract-cli.md",
@@ -186,7 +254,7 @@ fn a_change_of_the_target_type_reaches_a_cached_story() {
         assert_eq!(
             typed(&tree, mode),
             [
-                "11: `[sokf:#cli-6]` links a document of type `Spec`, but its rule accepts only a link to a document of type `Contract` (schema schema-stories, `to-type` of the rule at line 20)"
+                "11: `[sokf:#cli-6]` links a document of type `Spec`, but its rule accepts only a link to a document of type `Contract` (schema schema-stories, `to-type` of the rule at line 19)"
             ],
             "{mode:?}"
         );
@@ -198,9 +266,10 @@ fn a_change_of_the_target_type_reaches_a_cached_story() {
 #[test]
 fn a_rule_without_to_type_accepts_any_target() {
     let tree = tree("Contracts: [PORTAL][sokf:issue-001-feature-spending-portal].");
-    tree.write(
-        "knowledge/schemas/stories.md",
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
         &STORIES_SCHEMA.replace("            to-type: Contract\n", ""),
+        STORIES_EXAMPLES,
     );
     assert_eq!(typed(&tree, CacheMode::Off), Vec::<String>::new());
 }
@@ -213,15 +282,16 @@ fn a_rule_without_to_type_accepts_any_target() {
 fn a_bare_key_counts_by_its_document_in_a_cached_run() {
     let tree = tree("Contracts: [CLI-6][sokf:#cli-6].");
     assert_eq!(typed(&tree, CacheMode::On), Vec::<String>::new());
-    tree.write(
-        "knowledge/schemas/stories.md",
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
         &STORIES_SCHEMA.replace("to-type: Contract", "to-type: [Issue, Note]"),
+        STORIES_EXAMPLES,
     );
     for mode in [CacheMode::On, CacheMode::Off] {
         assert_eq!(
             typed(&tree, mode),
             [
-                "11: `[sokf:#cli-6]` links a document of type `Contract`, but its rule accepts only a link to a document of type `Issue` or `Note` (schema schema-stories, `to-type` of the rule at line 20)"
+                "11: `[sokf:#cli-6]` links a document of type `Contract`, but its rule accepts only a link to a document of type `Issue` or `Note` (schema schema-stories, `to-type` of the rule at line 19)"
             ],
             "{mode:?}"
         );

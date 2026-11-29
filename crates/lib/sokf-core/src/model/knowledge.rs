@@ -394,12 +394,14 @@ impl Model {
 
     /// `admit_schema` replaces the cache's summary of a schema with the
     /// schema read in full. It keeps the same index, so every reference to
-    /// the schema stays valid (CACHE-1_AC-25).
-    pub fn admit_schema(&mut self, knowledge: usize, schema: SchemaDocument) {
+    /// the schema stays valid (CACHE-1_AC-25), and the examples that the
+    /// build paired with the schema.
+    pub fn admit_schema(&mut self, knowledge: usize, mut schema: SchemaDocument) {
         let Some(k) = self.knowledges.get_mut(knowledge) else {
             return;
         };
         if let Some(slot) = k.schemas.iter_mut().find(|s| s.doc.path == schema.doc.path) {
+            schema.examples = std::mem::take(&mut slot.examples);
             *slot = schema;
         }
     }

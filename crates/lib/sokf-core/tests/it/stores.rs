@@ -11,7 +11,25 @@ use crate::common;
 
 /// `NOTE_SCHEMA` is the schema of a note: one heading and any number of
 /// paragraphs.
-const NOTE_SCHEMA: &str = "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nlinks:\n  - rel: references\n    min: 0\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        repeat: true\n        example: Milk, bread, and the good coffee.\n````\n";
+const NOTE_SCHEMA: &str = "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nlinks:\n  - rel: references\n    min: 0\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        repeat: true\n````\n";
+
+/// The example of `NOTE_SCHEMA`.
+const NOTE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Note
+id: note-example
+title: Note example
+links:
+  - rel: references
+    to: target-id
+---
+
+# Note
+
+Milk, bread, and the good coffee.
+",
+)];
 
 /// `two_stores` returns the `clean` fixture, the store `test/fixture`, with a
 /// second store, `test/other`, that holds a note. The note's frontmatter ends
@@ -19,7 +37,7 @@ const NOTE_SCHEMA: &str = "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\n
 fn two_stores(links: &str, body: &str) -> TempTree {
     let tree = TempTree::fixture("clean");
     tree.add_other_store();
-    tree.write("other/schemas/note.md", NOTE_SCHEMA);
+    tree.write_schema("other/schemas/note.schema.md", NOTE_SCHEMA, NOTE_EXAMPLES);
     tree.write(
         "other/note.md",
         &format!("---\ntype: Note\nid: note\n{links}---\n\n# Note\n\n{body}\n"),
@@ -99,7 +117,7 @@ fn a_former_identity_resolves_and_is_respelled() {
     );
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: fixture\nscope: test\nrenamed-from: [test/legacy]\ndescription: A clean fixture store.\n",
+        "sokf: \"0.8\"\nname: fixture\nscope: test\nrenamed-from: [test/legacy]\ndescription: A clean fixture store.\n",
     );
     assert!(
         errors_on(&tree, false, "/other/note.md")
@@ -139,7 +157,7 @@ fn an_identity_two_roots_hold_is_a_finding_on_each() {
     let tree = two_stores("", "Milk.");
     tree.write(
         "other/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: other\nscope: test\nrenamed-from: [test/fixture]\n",
+        "sokf: \"0.8\"\nname: other\nscope: test\nrenamed-from: [test/fixture]\n",
     );
     assert_eq!(
         errors_on(&tree, false, "/other/manifest.sokf.yaml"),
@@ -155,7 +173,7 @@ fn an_identity_two_roots_hold_is_a_finding_on_each() {
     );
     tree.write(
         "other/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: Other\nrenamed-from: [other]\n",
+        "sokf: \"0.8\"\nname: Other\nrenamed-from: [other]\n",
     );
     assert_eq!(
         errors_on(&tree, false, "/other/manifest.sokf.yaml"),
@@ -172,18 +190,45 @@ fn an_identity_two_roots_hold_is_a_finding_on_each() {
 /// includes `target`.
 fn page_including(target: &str) -> TempTree {
     let tree = two_stores("", "Milk.");
-    tree.write(
-        "other/schemas/data.md",
-        "---\ntype: Schema\nid: schema-data\n---\n\n````yaml\nline-limit: 0\nasset-files: /other/data/*.csv\nfrontmatter:\n  type:\n    const: Data\nsections:\n  - heading: Rates\n    level: 1\n    blocks:\n      - kind: prose\n        example: The daily rates.\n````\n",
+    tree.write_schema(
+        "other/schemas/data.schema.md",
+        "---\ntype: Schema\nid: schema-data\n---\n\n````yaml\nline-limit: 0\nasset-files: /other/data/*.csv\nfrontmatter:\n  type:\n    const: Data\nsections:\n  - heading: Rates\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Data
+id: data-example
+title: Data example
+---
+
+# Rates
+
+The daily rates.
+",
+        )],
     );
     tree.write("other/data/rates.csv", "day,rate\n1,2\n");
     tree.write(
         "other/data/rates.csv.md",
         "---\ntype: Data\nid: rates\nresource: /other/data/rates.csv\n---\n\n# Rates\n\nThe daily rates.\n",
     );
-    tree.write(
-        "other/schemas/page.md",
-        "---\ntype: Schema\nid: schema-page\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: Page\n    level: 1\n    blocks:\n      - kind: include\n        source-pattern: '^/'\n        example: |\n          <!-- sokf:include /other/data/rates.csv -->\n          <!-- /sokf:include -->\n````\n",
+    tree.write_schema(
+        "other/schemas/page.schema.md",
+        "---\ntype: Schema\nid: schema-page\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: Page\n    level: 1\n    blocks:\n      - kind: include\n        source-pattern: '^/'\n````\n",
+        &[(
+            "",
+            r"---
+type: Page
+id: page-example
+title: Page example
+---
+
+# Page
+
+<!-- sokf:include /other/data/rates.csv -->
+<!-- /sokf:include -->
+",
+        )],
     );
     tree.write(
         "other/page.md",
@@ -265,9 +310,30 @@ fn a_qualified_reference_is_an_edge_and_the_commands_read_it() {
     assert!(found("other:#cli-1").is_err());
     // When a key identifies a document in each of two stores, the error
     // lists each qualified form.
-    tree.write(
-        "other/schemas/requirement.md",
-        &tree.read("knowledge/schemas/requirement.md"),
+    tree.write_schema(
+        "other/schemas/requirement.schema.md",
+        &tree.read("knowledge/schemas/requirement.schema.md"),
+        &[(
+            "",
+            r#"---
+type: Requirement
+id: requirement-example
+title: Requirement example
+---
+
+# Requirement example
+
+## User Stories
+
+<a id="st-1"></a>ST-1: AS A user, I WANT a click on a file name to open the file in the editor, SO THAT I go from a compiler error to the code in one click.
+
+> A reader needs the rationale to weigh the story.
+
+## Acceptance Criteria
+
+- <a id="st-1_ac-1"></a>ST-1_AC-1 [event]: WHEN a reader clicks a file name, the editor SHALL open the file.
+"#,
+        )],
     );
     tree.write(
         "other/req-two.md",
@@ -300,13 +366,39 @@ fn a_qualified_reference_is_an_edge_and_the_commands_read_it() {
 fn an_include_reaches_another_store_by_its_qualified_id() {
     let tree = TempTree::fixture("clean");
     tree.add_other_store();
-    tree.write(
-        "other/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        example: Milk, bread, and the good coffee.\n````\n",
+    tree.write_schema(
+        "other/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Note
+id: note-example
+title: Note example
+---
+
+# Note
+
+Milk, bread, and the good coffee.
+",
+        )],
     );
-    tree.write(
-        "other/schemas/data.md",
-        "---\ntype: Schema\nid: schema-data\n---\n\n````yaml\nline-limit: 0\nasset-files: /other/data/*.csv\nfrontmatter:\n  type:\n    const: Data\nsections:\n  - heading: Rates\n    level: 1\n    blocks:\n      - kind: prose\n        example: The daily rates.\n````\n",
+    tree.write_schema(
+        "other/schemas/data.schema.md",
+        "---\ntype: Schema\nid: schema-data\n---\n\n````yaml\nline-limit: 0\nasset-files: /other/data/*.csv\nfrontmatter:\n  type:\n    const: Data\nsections:\n  - heading: Rates\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Data
+id: data-example
+title: Data example
+---
+
+# Rates
+
+The daily rates.
+",
+        )],
     );
     tree.write(
         "other/note.md",
@@ -317,9 +409,23 @@ fn an_include_reaches_another_store_by_its_qualified_id() {
         "other/data/rates.csv.md",
         "---\ntype: Data\nid: rates\nresource: /other/data/rates.csv\n---\n\n# Rates\n\nThe daily rates.\n",
     );
-    tree.write(
-        "knowledge/schemas/page.md",
-        "---\ntype: Schema\nid: schema-page\ndescription: A page of includes.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: Page\n    level: 1\n    blocks:\n      - kind: include\n        repeat: true\n        example: |\n          <!-- sokf:include other:note -->\n          <!-- /sokf:include -->\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        "---\ntype: Schema\nid: schema-page\ndescription: A page of includes.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: Page\n    level: 1\n    blocks:\n      - kind: include\n        repeat: true\n````\n",
+        &[(
+            "",
+            r"---
+type: Page
+id: page-example
+title: Page example
+---
+
+# Page
+
+<!-- sokf:include other:note -->
+<!-- /sokf:include -->
+",
+        )],
     );
     tree.write(
         "knowledge/page.md",
@@ -338,7 +444,11 @@ fn an_include_reaches_another_store_by_its_qualified_id() {
             .map(sokf_core::report_message)
             .collect()
     };
-    assert!(on("page.md").is_empty(), "{:?}", on("page.md"));
+    assert!(
+        on("page.schema.md").is_empty(),
+        "{:?}",
+        on("page.schema.md")
+    );
     let page = tree.read("knowledge/page.md");
     assert!(
         page.contains("<!-- sokf:include other:rates -->\n\n```csv\nday,rate\n1,2\n```"),

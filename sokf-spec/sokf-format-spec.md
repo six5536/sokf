@@ -3,7 +3,7 @@ type: SokfFormatSpecification
 id: sokf-format-spec
 title: "SOKF: Format specification"
 description: The format of a knowledge store, with its manifest, its documents and their frontmatter, its sidecars, its links, and the generated blocks of its files.
-version: "0.7"
+version: "0.8"
 status: draft
 ---
 
@@ -44,7 +44,8 @@ Each normative rule of this specification is a criterion in the EARS (Easy Appro
 - <a id="link"></a>`link` - A typed, directed relationship from one document to another, declared in `links` (§8).
 - <a id="body-link"></a>`body link` - A Markdown link in the body that refers to a document by its `id` (§8).
 - <a id="schema"></a>`schema` - The structural rules, written in YAML, for the documents of one type or for a set of additional files (the [schema specification][sokf:sokf-schema-spec]).
-- <a id="schema-document"></a>`Schema document` - A document of type `Schema` whose body is a single schema. Where the distinction does not matter, "schema" also refers to its Schema document ([schema specification][sokf:sokf-schema-spec]).
+- <a id="schema-document"></a>`Schema document` - A document of type `Schema` whose body is a single schema, followed by the schema's guidance. Where the distinction does not matter, "schema" also refers to its Schema document ([schema specification][sokf:sokf-schema-spec]).
+- <a id="example"></a>`example` - A complete document of a schema's type at one combination of the schema's states, which lies beside the schema in `schemas/` and is no document of the knowledge store (§2).
 - <a id="additional-file"></a>`additional file` - A repository file without frontmatter, such as a README, that a schema governs through a glob ([schema specification][sokf:sokf-schema-spec]).
 - <a id="asset"></a>`asset` - A file in a knowledge store, such as an image or a dataset, that matches the `asset-files` glob of a schema ([schema specification][sokf:sokf-schema-spec]).
 - <a id="sidecar"></a>`sidecar` - The document that describes an asset. It is next to the asset and is named after it with `.md` appended, such as `flowers.png.md` for `flowers.png` (§2).
@@ -82,9 +83,10 @@ A knowledge store is a directory in the repository, such as `/knowledge`, and it
 <knowledge>/
   manifest.sokf.yaml  # The manifest.
   index.md            # The generated index (§9).
-  schemas/            # The Schema documents.
+  schemas/            # The Schema documents and their examples.
     index.md
-    <type>.md
+    <name>.schema.md
+    <name>.<states>.example.md
   <document>.md
   <subdirectory>/
     index.md
@@ -97,24 +99,32 @@ A knowledge store reserves these files and directories:
 
 - `manifest.sokf.yaml` - The manifest, at the root of the knowledge store.
 - `index.md` - The index, in every directory of the knowledge store (§9).
-- `schemas/` - The directory that holds the Schema documents, at the root of the knowledge store ([schema specification][sokf:sokf-schema-spec]).
+- `schemas/` - The directory that holds the Schema documents and their examples, at the root of the knowledge store ([schema specification][sokf:sokf-schema-spec]).
 
-Every other `.md` file in a knowledge store is a document. A file that is not a `.md` file is an asset when it matches the `asset-files` glob of exactly one schema ([schema specification][sokf:sokf-schema-spec]). The sidecar of an asset is the `.md` file next to it, named after the asset with `.md` appended, and the two filenames are the only connection between them. Any other file in a knowledge store is a repository file.
+Every other `.md` file in a knowledge store is a document, apart from the files in `schemas/`. A file that is not a `.md` file is an asset when it matches the `asset-files` glob of exactly one schema ([schema specification][sokf:sokf-schema-spec]). The sidecar of an asset is the `.md` file next to it, named after the asset with `.md` appended, and the two filenames are the only connection between them. Any other file in a knowledge store is a repository file.
 
 - <a id="sokf_format_1"></a>SOKF_FORMAT_1 [ubiquitous]: the knowledge store SHALL hold a manifest at its root.
 - <a id="sokf_format_2"></a>SOKF_FORMAT_2 [ubiquitous]: the knowledge store SHALL keep every Schema document in the `schemas/` directory at its root.
-- <a id="sokf_format_3"></a>SOKF_FORMAT_3 [ubiquitous]: the knowledge store SHALL hold nothing in `schemas/` except Schema documents and the index.
-- <a id="sokf_format_119"></a>SOKF_FORMAT_119 [ubiquitous]: the validator SHALL treat every `.md` file in a knowledge store as a document, except indexes and the files in `schemas/`.
-- <a id="sokf_format_120"></a>SOKF_FORMAT_120 [ubiquitous]: the validator SHALL treat every `.md` file in `schemas/`, except its index, as a Schema document.
+- <a id="sokf_format_3"></a>SOKF_FORMAT_3 [ubiquitous]: the knowledge store SHALL hold nothing in `schemas/` except Schema documents and examples, each directly in it, and the index.
+- <a id="sokf_format_119"></a>SOKF_FORMAT_119 [ubiquitous]: the validator SHALL treat every `.md` file in a knowledge store as a document, except indexes, Schema documents, examples, and the other files in `schemas/`.
+- <a id="sokf_format_120"></a>SOKF_FORMAT_120 [ubiquitous]: the validator SHALL treat every file in `schemas/` whose name ends in `.schema.md` as a Schema document, and every file there whose name ends in `.example.md` as an example.
 - <a id="sokf_format_4"></a>SOKF_FORMAT_4 [ubiquitous]: the asset SHALL have a sidecar next to it, named after the asset with `.md` appended.
 - <a id="sokf_format_5"></a>SOKF_FORMAT_5 [event]: WHEN a writer copies a Markdown file into a knowledge store, the writer SHALL add frontmatter to the file.
 - <a id="sokf_format_6"></a>SOKF_FORMAT_6 [event]: WHEN a writer copies a Markdown file into a knowledge store, the writer SHALL record where the file came from in `sources` (§6).
 - <a id="sokf_format_7"></a>SOKF_FORMAT_7 [ubiquitous]: the writer SHALL keep no change log of the documents in the knowledge store.
 
+The name of each file in `schemas/` says what the file is. A Schema document is named `<name>.schema.md`, where `<name>` is a slug, usually its type written as a slug, such as `issue.schema.md` for the type `Issue`. Beside it lies one example for each combination of the schema's states, named after the schema and the states: `issue.open-feature-unplanned.example.md` shows an issue whose `state` is `open`, whose `kind` is `feature`, and whose `plan` is `unplanned`, in the order in which the lifecycle declares its dimensions. A schema with no lifecycle has a single example, such as `architecture.example.md`. An example shows a writer a whole document of the type, and its text describes another project, so its id, its links, and its keys mean nothing in the knowledge store. A link or an include by its path still reaches it, as it reaches any other file of the repository. A store that inherits a schema through `extends` inherits the examples beside it too ([schema specification][sokf:sokf-schema-spec] §4).
+
+- <a id="sokf_format_257"></a>SOKF_FORMAT_257 [ubiquitous]: the knowledge store SHALL name each Schema document `<name>.schema.md`, where `<name>` is a slug.
+- <a id="sokf_format_258"></a>SOKF_FORMAT_258 [ubiquitous]: the knowledge store SHALL name each example `<name>.<states>.example.md`, where `<name>` is the name of a Schema document beside it and `<states>` joins the example's state in each dimension of that schema's lifecycle, in the order of the dimensions, with `-`.
+- <a id="sokf_format_259"></a>SOKF_FORMAT_259 [ubiquitous]: the knowledge store SHALL name the example of a schema without a lifecycle `<name>.example.md`.
+- <a id="sokf_format_260"></a>SOKF_FORMAT_260 [ubiquitous]: the validator SHALL read an example as an example of the Schema document beside it whose name comes before the first `.` of the example's name.
+- <a id="sokf_format_261"></a>SOKF_FORMAT_261 [ubiquitous]: the validator SHALL treat no example as a document of the knowledge store, so that no index lists it, no label, include, or marker resolves to its id or to one of its keys, and no sequence number of its type counts it.
+
 The manifest describes the knowledge store:
 
 ```yaml
-sokf: "0.7"
+sokf: "0.8"
 name: example-knowledge
 scope: example-org
 description: Knowledge for the example project.
@@ -255,6 +265,8 @@ The validator enforces the `stamped` class. It cannot check that agents leave `r
 
 ## 5. Identity
 
+An example also has an `id`, but it names a document of another project, so the criteria of this section hold only for the documents of the knowledge store, and an example's `id` can repeat the `id` of a document or of another example (§2).
+
 - <a id="sokf_format_32"></a>SOKF_FORMAT_32 [ubiquitous]: the document SHALL have an `id` that is a slug: lowercase words joined by `-`, matching `^[a-z0-9]+(-[a-z0-9]+)*$`.
 - <a id="sokf_format_33"></a>SOKF_FORMAT_33 [ubiquitous]: the document SHALL have an `id` that no other document in its knowledge store has.
 - <a id="sokf_format_34"></a>SOKF_FORMAT_34 [event]: WHEN a writer renames or moves a document, the writer SHALL keep its `id` unchanged.
@@ -338,7 +350,7 @@ The `links` key of a document lists its links. Each link is a map with these key
 - `to` - The target, as an `id` or a `/` path. For a document in another store, the store comes before the `id` (§8.2).
 - `note` - A one-line explanation of the link.
 
-A link is a directed edge from its document to the target in `to`. A path to a document refers to that document, and the canonical form of a target is its `id`.
+A link is a directed edge from its document to the target in `to`. A path to a document refers to that document, and the canonical form of a target is its `id`. The links of an example name the documents of another project, so a consumer derives no edge from them, and the validator resolves none of them (§2).
 
 - <a id="sokf_format_50"></a>SOKF_FORMAT_50 [ubiquitous]: the link SHALL have a string `rel` and a string `to`.
 - <a id="sokf_format_51"></a>SOKF_FORMAT_51 [ubiquitous]: the link SHALL have no keys other than `rel`, `to`, and a string `note`.
@@ -613,7 +625,7 @@ Every directory of a knowledge store has an index that lists its contents, and t
 - <a id="sokf_format_98"></a>SOKF_FORMAT_98 [ubiquitous]: the index SHALL begin with the heading `# <name>`.
 - <a id="sokf_format_99"></a>SOKF_FORMAT_99 [ubiquitous]: the index SHALL take its `<name>` at the root of the knowledge store from the `name` in the manifest, where that is a non-empty string.
 - <a id="sokf_format_100"></a>SOKF_FORMAT_100 [ubiquitous]: the index SHALL take its `<name>` from the name of its directory in all other cases.
-- <a id="sokf_format_101"></a>SOKF_FORMAT_101 [ubiquitous]: the index SHALL list one entry for each `.md` file in its directory other than `index.md`, and one for each subdirectory.
+- <a id="sokf_format_101"></a>SOKF_FORMAT_101 [ubiquitous]: the index SHALL list one entry for each document and each Schema document in its directory, and one for each subdirectory.
 - <a id="sokf_format_102"></a>SOKF_FORMAT_102 [ubiquitous]: the index SHALL list its entries in the byte order of their paths.
 - <a id="sokf_format_103"></a>SOKF_FORMAT_103 [ubiquitous]: the index SHALL list a document as `- [<title>][sokf:<id>] - <description>`.
 - <a id="sokf_format_104"></a>SOKF_FORMAT_104 [ubiquitous]: the index SHALL use as `<title>` the `title` of the document where it is a string, and otherwise its `id`.
@@ -626,7 +638,7 @@ Every directory of a knowledge store has an index that lists its contents, and t
 - <a id="sokf_format_109"></a>SOKF_FORMAT_109 [ubiquitous]: the index SHALL end with a definition block whenever one of its entries uses a `sokf:` label.
 - <a id="sokf_format_110"></a>SOKF_FORMAT_110 [ubiquitous]: the index SHALL separate its heading, list, marker, and definitions with one blank line each, and end with a single line ending.
 
-The index lists schemas and sidecars as documents, and an asset appears only through its sidecar. A subdirectory `core` comes before a file `core.md`.
+The index lists schemas and sidecars as documents, and an asset appears only through its sidecar. An example is no document, so the index of `schemas/` lists the Schema documents alone. A subdirectory `core` comes before a file `core.md`.
 
 ### 9.5 Markers
 

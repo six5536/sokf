@@ -4,4 +4,4 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-note]: /other/schemas/note.md
+[sokf:schema-note]: /other/schemas/note.schema.md

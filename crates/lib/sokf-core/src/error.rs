@@ -18,7 +18,7 @@ pub enum Error {
 
     /// The tool refuses a `config.toml` file (CONF-1_AC-3, CONF-1_AC-4,
     /// CONF-2_AC-6, CONF-2_AC-7, CONF-3_AC-5, CONF-3_AC-6), or a file of
-    /// texts (CONF-12_AC-3, CONF-12_AC-4, CONF-12_AC-5).
+    /// texts (CONF-12_AC-3, CONF-12_AC-4, CONF-12_AC-11).
     #[error("{path}: {message}")]
     Config {
         /// `path` is the path of the configuration file that the tool refuses.

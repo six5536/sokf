@@ -58,19 +58,31 @@ pub struct NewResult {
     /// `path` is the path at which `--write` writes the document. An asset is
     /// a file of the knowledge that is not Markdown, such as an image, and a
     /// sidecar is the document that describes an asset. `--write` writes a
-    /// sidecar beside its asset. It writes any other document as `<id>.md`,
-    /// either in the directory that the schema gives the document's lifecycle
-    /// states or in the directory set by `--dir`.
+    /// sidecar beside its asset, and a Schema document as `<name>.schema.md`,
+    /// where `<name>` is the id without a leading `schema-`. It writes any
+    /// other document as `<id>.md`, either in the directory that the schema
+    /// gives the document's lifecycle states or in the directory set by
+    /// `--dir`.
     pub path: RepoPath,
     /// `document` is the whole text of the document: its skeleton, which
     /// holds only what is true of it, and no example and no guidance.
     pub document: String,
-    /// `guide` is the guide of the new document, as `sokf guide --json`
-    /// gives it for the document: the guidance and the example of each part
-    /// at the document's states (CLI-6_AC-130).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "super::guide::DocumentGuide")]
-    pub guide: Option<super::guide::DocumentGuide>,
+    /// `example` is the path of the example to follow: the example of the
+    /// type's schema at the document's states, the file beside the schema
+    /// that is named after it and the states (CLI-6_AC-135). It is absent
+    /// when the schema has no such example, and for a Schema document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "RepoPath")]
+    pub example: Option<RepoPath>,
+    /// `missing_example` is the path that the example of the document's
+    /// states would have, when the schema has no example there. The JSON
+    /// report leaves this field out.
+    #[serde(skip)]
+    pub missing_example: Option<RepoPath>,
+    /// `schema_guidance` is sokf's own text on writing a schema, for a new
+    /// Schema document. The JSON report leaves this field out.
+    #[serde(skip)]
+    pub schema_guidance: Option<&'static str>,
     /// `created` is true when `--write` wrote the file. The JSON report leaves this field
     /// out.
     #[serde(skip)]
@@ -86,27 +98,26 @@ pub struct NewResult {
     pub index_error: Option<String>,
 }
 
-/// `refused` says that the schema of `type_name` in the store `knowledge`
-/// derives no scaffold, with one line for each of `refusals`, each with the
-/// line of its rule.
-// sokf-implements: CLI-6_AC-16
-// sokf-implements: CLI-6_AC-59
-fn refused(
-    model: &Model,
-    compiled: &grammar::Compiled,
-    knowledge: Option<usize>,
-    type_name: &str,
-    refusals: &[scaffold::Refusal],
-) -> Error {
-    let schema = knowledge
-        .and_then(|k| compiled.for_type(model, k, type_name))
-        .map(|(r, _)| model.schema(r).doc.path.clone());
-    Error::New(scaffold::no_template(type_name, schema.as_ref(), refusals))
+impl NewResult {
+    /// `id_only` returns the result of `--id-only`, which holds the id alone.
+    fn id_only(id: String) -> Self {
+        NewResult {
+            id,
+            path: RepoPath::root(),
+            document: String::new(),
+            example: None,
+            missing_example: None,
+            schema_guidance: None,
+            created: false,
+            indexes: Vec::new(),
+            index_error: None,
+        }
+    }
 }
 
 /// `new` builds a document of a type from the skeleton of the type's schema,
-/// with the document's guide, and writes it when `write` is set. When it refuses, it has written
-/// nothing.
+/// finds the example of the type at the document's states, and writes the
+/// document when `write` is set. When it refuses, it has written nothing.
 // sokf-implements: CLI-6_AC-1
 // sokf-implements: CLI-6_AC-24
 // sokf-implements: CLI-6_AC-32
@@ -174,15 +185,7 @@ pub fn new(root: &RepoRoot, opts: &NewOptions) -> Result<NewResult> {
     // `--id-only` loads and compiles the knowledge as a full `new` does,
     // because the id template is in the compiled schema.
     if opts.id_only {
-        return Ok(NewResult {
-            id,
-            path: RepoPath::root(),
-            document: String::new(),
-            guide: None,
-            created: false,
-            indexes: Vec::new(),
-            index_error: None,
-        });
+        return Ok(NewResult::id_only(id));
     }
 
     // sokf-implements: CLI-6_AC-52
@@ -190,8 +193,8 @@ pub fn new(root: &RepoRoot, opts: &NewOptions) -> Result<NewResult> {
         Some((_, sidecar)) => sidecar.clone(),
         None => scaffold::place(&site, knowledge, &id, dir)?,
     };
-    // The title comes before the scaffold, so that a type whose schema sets a
-    // rule for `title` refuses before anything is built.
+    // The title comes before the skeleton, so that a type whose schema sets
+    // a rule for `title` refuses before anything is built.
     let title = scaffold::title(type_name, schema, &states, opts.title.as_deref())?;
     let at = model.knowledge_of(&path);
     let language = scaffold::language(&model, &compiled, schema, type_name, knowledge, at);
@@ -203,9 +206,12 @@ pub fn new(root: &RepoRoot, opts: &NewOptions) -> Result<NewResult> {
         states.clone(),
         asset.as_ref().map(|(a, _)| a.clone()),
     );
-    let (document, guide) = build(
+    let document = build(
         &site, &compiled, knowledge, type_name, &path, &identity, &words,
     )?;
+    let (example, missing_example) = example(&model, &compiled, knowledge, type_name, &states);
+    // sokf-implements: CLI-6_AC-138
+    let schema_guidance = (type_name == "Schema").then_some(super::guide::SCHEMA_GUIDANCE);
 
     let mut created = false;
     let mut indexes = Vec::new();
@@ -228,19 +234,20 @@ pub fn new(root: &RepoRoot, opts: &NewOptions) -> Result<NewResult> {
         id,
         path,
         document,
-        guide: Some(guide),
+        example,
+        missing_example,
+        schema_guidance,
         created,
         indexes,
         index_error,
     })
 }
 
-/// `build` returns the new document at `path` and its guide: the skeleton of
-/// the schema of `site` at its states, with the id, the title, and the
-/// `resource` of `identity`, from which each heading, unit, and key that
-/// derives from them derives, filled with the rest of `identity`, and with the anchor of each
+/// `build` returns the new document at `path`: the skeleton of the schema of
+/// `site` at its states, with the id, the title, and the `resource` of
+/// `identity`, from which each heading, unit, and key that derives from them
+/// derives, filled with the rest of `identity`, and with the anchor of each
 /// key that it captures.
-// sokf-implements: CLI-6_AC-130
 fn build(
     site: &scaffold::Site,
     compiled: &grammar::Compiled,
@@ -249,7 +256,7 @@ fn build(
     path: &RepoPath,
     identity: &scaffold::Identity,
     words: &scaffold::Words<'_>,
-) -> Result<(String, super::guide::DocumentGuide)> {
+) -> Result<String> {
     let (model, schema, states) = (site.model, site.schema, site.states);
     // A heading or a unit bound to `resource` takes the asset's path, as one
     // bound to the id or the title takes theirs.
@@ -260,22 +267,39 @@ fn build(
     if let Some(r) = &identity.resource {
         values.insert("resource".to_string(), r.to_string());
     }
-    let skeleton = scaffold::skeleton(schema, states, words, &values).map_err(|r| match r {
-        scaffold::Refused::Schema(r) => refused(model, compiled, knowledge, type_name, &r),
-        scaffold::Refused::Values(r) => fails(model, compiled, knowledge, type_name, &r),
-    })?;
+    let skeleton = scaffold::skeleton(schema, states, words, &values)
+        .map_err(|r| fails(model, compiled, knowledge, type_name, &r))?;
     let filled = scaffold::fill(&skeleton, schema, identity);
-    let document = scaffold::bind(&filled, path, schema, states, model, compiled, knowledge)?;
-    let guide = super::guide::new_guide(
-        path, &document, type_name, schema, model, compiled, knowledge, states, words,
-    );
-    Ok((document, guide))
+    scaffold::bind(&filled, path, schema, states, model, compiled, knowledge)
 }
 
-/// `fails` says that no document with the id and the title that the command
-/// gives passes the schema, with the first of `refusals`, which the scaffold
-/// for those values gives, and the line of its rule in the schema of
-/// `type_name`, such as a title that a paragraph bound to it can't hold.
+/// `example` returns the example of the type `type_name` at `states`, from
+/// the type's schema in the store `knowledge`, the schema whose skeleton the
+/// new document holds, so that the states name its example. It returns the
+/// example's path where the schema has it, and otherwise the path that it
+/// would have, as the second of the pair, and neither for a Schema
+/// document.
+// sokf-implements: CLI-6_AC-135
+fn example(
+    model: &Model,
+    compiled: &grammar::Compiled,
+    knowledge: Option<usize>,
+    type_name: &str,
+    states: &crate::grammar::States,
+) -> (Option<RepoPath>, Option<RepoPath>) {
+    knowledge
+        .filter(|_| type_name != "Schema")
+        .and_then(|k| compiled.for_type(model, k, type_name))
+        .map_or((None, None), |(r, schema)| {
+            super::guide::example_of(model.schema(r), schema, states)
+        })
+}
+
+/// `fails` says that the skeleton of `type_name` with the id and the title
+/// that the command gives can't be written, with one line for each of
+/// `refusals`, each at the line of its rule in the schema, such as a title
+/// that a paragraph bound to it can't hold, or that a paragraph or an item
+/// bound to it refuses for its inline HTML or a ban of its rule.
 // sokf-implements: CLI-6_AC-131
 fn fails(
     model: &Model,
@@ -286,16 +310,8 @@ fn fails(
 ) -> Error {
     let schema = knowledge
         .and_then(|k| compiled.for_type(model, k, type_name))
-        .map_or_else(
-            || "line ".to_string(),
-            |(r, _)| format!("{}:", model.schema(r).doc.path),
-        );
-    let why = refusals
-        .first()
-        .map_or_else(String::new, |r| format!(": {schema}{}: {}", r.line, r.what));
-    Error::New(format!(
-        "the new document fails the schema of `{type_name}`{why}"
-    ))
+        .map(|(r, _)| model.schema(r).doc.path.clone());
+    Error::New(scaffold::no_template(type_name, schema.as_ref(), refusals))
 }
 
 /// `sidecar_asset` returns the asset that `--for` names and the path of its

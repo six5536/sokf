@@ -3,7 +3,7 @@ name: sokf
 description: Read this skill before you run sokf, before you write or change a `sokf-` marker, such as `sokf-implements` or `sokf-tests`, in any file, and before you read or edit anything under a knowledge root, a directory with a `manifest.sokf.yaml`.
 ---
 
-# SOKF v0.7 agent reference
+# SOKF v0.8 agent reference
 
 SOKF, the Superdev Open Knowledge Format, is a format for a project's knowledge, kept in its git repository as Markdown files that each describe one thing. `sokf` creates stores and documents, finds documents, shows how they link to each other and to code, and validates every file, repairing what it can.
 
@@ -18,8 +18,9 @@ This reference uses these terms throughout:
 - A _key_ is an identifier, such as the criterion id `CLI-1_AC-2`, that a schema rule extracts from a document's text.
 - An _asset_ is a file that isn't Markdown, such as an image. The _sidecar_ of an asset is the document that sits next to the asset and describes it.
 - A _marker_ is a comment in a source file that cites a key or a document.
-- A _skeleton_ is the new document that `sokf new` writes from a schema. It holds only what is true of the document: its id, title, type, and states, the headings and the fixed texts that the schema prescribes, and each required frontmatter key with no value. It holds no example and no guidance, so you write every other part yourself.
-- A _guide_ lists each part of a document in the schema's order, with its guidance and its example. `sokf new` prints the guide of the new document, and `sokf guide` prints the guide of any document.
+- A _skeleton_ is the new document that `sokf new` writes from a schema. It contains only what sokf knows to be true of the document: its id, title, type, and states, the headings and fixed texts that the schema prescribes, with an `[agent]` label on each text that takes a label, and each required frontmatter key, left without a value. You write the rest.
+- An _example_ is a complete document of a type at one combination of its states, written about another project. A schema's examples sit beside it in `schemas/`, and none of them is a document of the store.
+- A schema's _guidance_ is the Markdown that follows its YAML fence: advice for whoever writes a document of the type. A schema may have none.
 
 This reference has these sections:
 
@@ -40,12 +41,13 @@ A knowledge store has this layout:
 
 ```
 <KNOWLEDGE>/
-  manifest.sokf.yaml   # sokf: "0.7", name, and scope (the store's owner), both slugs. `sokf init` writes it. Optional: `unique: knowledge` keeps the store's keys unique only within it, `extends: <scope>/<name>` inherits that store's schemas, and `primary-language: de` names the language of its text (default `en`).
-  index.md             # generated in every directory by `--fix`. Never edit it.
-  schemas/<TYPE>.md    # one Schema document for each type
-  **/*.md              # documents
-  <FILE>               # an asset: a non-.md file that a schema's `asset-files` glob matches
-  <FILE>.md            # the asset's sidecar, a document. Every asset has one.
+  manifest.sokf.yaml                  # sokf: "0.8", name, and scope (the store's owner), both slugs. `sokf init` writes it. Optional: `unique: knowledge` keeps the store's keys unique only within it, `extends: <scope>/<name>` inherits that store's schemas, and `primary-language: de` names the language of its text (default `en`).
+  index.md                            # generated in every directory by `--fix`. Never edit it.
+  schemas/<NAME>.schema.md            # one Schema document for each type, such as issue.schema.md
+  schemas/<NAME>.<STATES>.example.md  # an example for each combination of the schema's states, such as issue.open-bug.example.md, or a single <NAME>.example.md for a schema without a lifecycle
+  **/*.md                             # documents
+  <FILE>                              # an asset: a non-.md file that a schema's `asset-files` glob matches
+  <FILE>.md                           # the asset's sidecar, a document. Every asset has one.
 ```
 
 A file that must stay outside every store, such as a JSON Schema that consumers fetch from a fixed path, can't be an asset. Describe it with an ordinary document whose `resource` is the file's path, and link to the file by its path. `sokf graph` on the file shows the document.
@@ -97,9 +99,10 @@ sokf has these commands:
 - `sokf graph [START]` shows how the knowledge links, as text, as JSON with `--json`, or as a Mermaid diagram with `--mermaid`. Run it with no `START` at the start of a session to see each store's layout. `START` can be a document id, a file, a key as `#KEY`, or a directory. Before you change a file, run `graph` on it to see the documents that describe it and the keys that its markers cite.
 
   `-l`, `--to`, and `--edge` filter with a JMESPath predicate, such as `-l "type=='Decision'"`, over the fields that `--json` shows. Read `sokf graph --json-schema` before you write one.
+
 - `sokf locate <ID>` prints a document's path on disk, so read a document with `cat "$(sokf locate <ID>)"`.
-- `sokf guide <ID|PATH>` prints the guidance and the example that the document's schema gives for each of its parts at its states, and `--state <KEY>=<STATE>` prints them at a state that the document is moving to. Read it before you write or change a document.
-- `sokf new <TYPE> --slug <SLUG> [--state <KEY>=<STATE>]... --write` creates the skeleton of a document from its schema, with the id, title, and states filled in, at the path that its states require, and prints the guide of the new document. `sokf new --help` gives the options for an id without a template, a title, a sidecar, and a type that two stores declare. [New documents](#new-documents) says what to do next.
+- `sokf guide <ID|PATH>` prints the guidance of the document's schema and names the example to follow at the document's states, and `--state <KEY>=<STATE>` names the example for a state that the document is moving to. Read it before you write or change a document.
+- `sokf new <TYPE> --slug <SLUG> [--state <KEY>=<STATE>]... --write` creates the skeleton of a document from its schema, with the id, title, and states filled in, at the path that its states require, and names the example to follow. `sokf new --help` gives the options for an id without a template, a title, a sidecar, and a type that two stores declare. [New documents](#new-documents) says what to do next.
 - `sokf validate [PATHS]` checks the knowledge, and `--fix` repairs what it can: generated blocks, indexes, links written in a longer form, and the directory of a document whose state changed. `--fix` changes no file whose schema breaks the grammar, so repair the schema first.
 - `sokf init [DIR]` creates a store, in `/knowledge` by default, and makes it a knowledge root. Use it instead of writing a manifest by hand. `DIR` can already hold documents.
 - `sokf harness install <HARNESS>...`, such as `claude`, `codex`, or `all`, writes this skill, the agent's instructions, and the permission to run sokf into the harness's files. `--scope` chooses where: the repository's files (the default), your home directory, or the repository's files that stay out of git. Run the command again after you upgrade sokf. It keeps a part that someone edited: `sokf harness diff` shows the edit, and `--force <PART>` overwrites it. In `/.sokf/config.toml`, `with = ["hooks"]` under `[harness.<HARNESS>]` turns on a hook that runs `sokf validate` at each prompt, and `without` lists the parts to skip. No command writes either.
@@ -118,15 +121,17 @@ Follow these rules when you write a document:
 - Create each document, a sidecar too (`--for <ASSET>`), with `sokf new --write` in one step, because `new` allocates the id and writes the file where its states require. If you place the file yourself, get the id from `sokf new <TYPE> --slug <SLUG> --id-only`. Never guess a sequence number: `new` takes the next free one, and skips those that other branches and worktrees of this repository gave, but it can't see an unpushed branch of another clone, or a document that another `new` is writing at the same moment. So when `sokf validate` reports, after a merge, two documents of one type with the same sequence number, renumber the one from your own branch: take a free number from `sokf new <TYPE> --slug <SLUG> --id-only`, and rename its file, its `id`, and every link, `links` entry, and marker that cites it.
 - Never add, edit, reorder, or delete a `verified` entry: only the human or process that it names writes it. A sidecar's entry covers its asset too. Leave a warning that an entry has lapsed for its author.
 - To change a document's lifecycle state, set the state keys in its frontmatter and let `--fix` move the file. Never move the file by hand. `--fix` moves a sidecar together with its asset.
-- Label each part that you propose `[agent]`, and write `[human]` only where the developer said the part or confirmed it in so many words. One label covers the whole unit. A label names no person. `sokf guide` shows which parts take a label, and the words of each label in the schema's language.
+- Where the schema gives a part a label, write `[agent]` on a part that you propose, and `[human]` only where the developer said the part or confirmed it in so many words. One label covers the whole unit. A label names no person. The schema's examples show which parts take a label, and the words of each label in the schema's language.
 
 ## New documents
 
-`sokf new` writes the skeleton of a new document and prints its guide on stderr: each part of the document at its states, with the part's guidance and its example. With `--write`, stdout holds the `created` line and an `updated` line for each index that `new` rewrites. Without it, stdout holds the skeleton. With `--json`, the object holds the guide as `guide`.
+`sokf new` writes the skeleton of a new document, and on stderr it names the example to follow: the schema's example at the new document's states. With `--write`, stdout shows the `created` line and an `updated` line for each index that `new` rewrites; without it, stdout is the skeleton itself. With `--json`, the object gives the example's path as `example`. Where the schema has no example for those states, `new` warns and names the file that the example would be.
 
-Read the guide before you write the document, then write each part in your own words, as its guidance says. An example shows the form of its part and describes another subject, so never copy its text. Write a part that the guide marks optional only where the document has something to say in it. The example of a link names its target `target-id`: give the id of a real document. `validate` reports each part that the document still lacks as missing, such as a required key with no value or a required section, and `sokf guide <ID>` prints the guide again.
+Before you write, read the whole example, and run `sokf guide <ID>` for the schema's guidance. Then write your document the way the example is written, in the same form and the same style, but about your own subject. The example describes another project, so take nothing else from it: its facts, its ids, and its links belong to that project, and a link copied from it breaks in your store. Link only to documents that exist, by their real ids, and label each part by the rule on labels in [Agent rules](#agent-rules), whichever label the example gives it.
 
-A document that an older `sokf` wrote can still hold a `sokf:guidance` line, which is an error, or a `sokf:optional` region. Write the part that the line guides, then delete the line. Keep the content of a region and delete both markers, or delete the whole region. `validate` lists a region left in a document only with `--warnings`.
+An example can include parts that the schema makes optional, and the guidance often says when a document needs them. Write such a part only where your document has something to say in it. `sokf validate` reports each part that the document still lacks, such as a required key with no value or a required section.
+
+A document that an older sokf wrote can still contain a `sokf:guidance` line, which `validate` reports as an error, or a `sokf:optional` region, which it lists only with `--warnings`. Write the part that the line describes, then delete the line. For a region, either keep its content and delete both markers, or delete the whole region.
 
 ## Links
 
@@ -160,20 +165,15 @@ An include block runs from `<!-- sokf:include <ID | /PATH[#REGION]> -->` to `<!-
 
 ## Schemas
 
-Read `sokf info grammar` before you write or change a schema: it gives every key and what it does. This section gives only the rules for writing a schema that the grammar doesn't.
+Each schema is a file in `schemas/` named `<name>.schema.md`, where `<name>` is usually its type as a slug, such as `issue.schema.md` for the type `Issue`. `sokf new Schema --id schema-<name> --write` creates it, and prints sokf's short text on writing a schema in place of an example. In a repository with several stores, `--dir` names the `schemas/` directory to write it in. The schema itself comes first in the body, in one YAML fence. Read `sokf info grammar` before you write or change a schema: it gives every key and what it does. Write a reference in a template as `[${}][sokf:${:ref}]`, never as a regex, because the `ref` type matches every target that a `sokf:` link can have.
 
-Write a reference in a template as `[${}][sokf:${:ref}]`, never as a regex, because the `ref` type matches every target that a `sokf:` link can have.
+A schema may have guidance after its fence, in Markdown. sokf checks the headings of any guidance against the schema's sections, so guidance is laid out the way a document of the type is:
 
-Make each example concrete, because agents imitate what they are shown: write a line that a real document would contain about a real subject, never a slot (`<name>`), an instruction (`Describe the component.`), or filler (`One item.`).
+- Notes on the frontmatter and on the type as a whole go before the first heading.
+- Each section of the schema has one heading, at the section's level and in the schema's order.
+- Each heading names its section the way the schema writes the section's heading: as text, as a template such as `### Subsystem: ${name}`, or as a pattern between slashes such as `## /^Step \d+$/`. A section whose heading comes from a frontmatter key is named `${<key>}`, so the section headed by the document's title is `# ${title}`.
+- A heading can end with the states in which its section appears, in parentheses, as in `## Outcome (closed)`.
 
-Put what an example can't show in `guidance`. Write guidance in the voice of the document, because guidance can leak into the text that a writer copies:
+Beside the schema sits one example for each combination of its states, named after the schema and the states in the order of the lifecycle's keys: `issue.open-bug.example.md` is the example of an issue whose `state` is `open` and whose `kind` is `bug`. A schema without a lifecycle has a single example, such as `architecture.example.md`. Each example is a complete document of the type, written about another project. sokf checks each one against the schema at the states in its frontmatter, and reports any combination of states that has no example. It never treats an example as a document of the store, though: it resolves none of the example's links, and leaves its ids and keys out of the graph, the indexes, and the sequence numbers.
 
-- It describes the part in the third person and the present tense.
-- It states each rule as a fact about the part, with its reason.
-- It never addresses the writer.
-- It never begins a sentence with a verb.
-- It never includes a counter-example.
-
-Give `guidance` for `description` only where the type needs something that the rule on descriptions in [Agent rules](#agent-rules) doesn't say. Never put the count in a `when-at-limit`, because the guides of `sokf new` and `sokf guide` print the count before it, as in "At most 3 items. Never leave out or merge content to stay within the count. When at the limit: Split the list." Write a `when-at-limit`'s own "Never … to stay within the count." only against another kind of squeeze, such as folding several systems into one node, because the words before it already forbid leaving out or merging content.
-
-sokf writes its own words into a scaffold and into a guide, such as the words before each `when-at-limit`. To give those words in a language other than English, write them in `/.sokf/texts.yaml` or a file below `/.sokf/texts.d/`, as a map from the language tag to the entries `attribution`, `description`, `labels`, `limit`, `rule-unit`, and `units`. A schema's `language`, or else the manifest's `primary-language`, picks the language.
+The only words of its own that sokf puts in a document are those of the attribution labels, such as `agent` in `[agent]`, which it writes into a skeleton and checks wherever a document carries a label. To give them in a language other than English, write them in `/.sokf/texts.yaml` or a file below `/.sokf/texts.d/`, as a map from the language tag to the entry `labels`. A schema's `language`, or else the manifest's `primary-language`, picks the language.

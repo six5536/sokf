@@ -17,11 +17,7 @@ mod validate;
 
 pub use admit::{admit_schema_by_id, admit_schemas_of_type};
 pub use graph::{GraphOptions, graph};
-pub use guide::{
-    BlockGuide, DocumentGuide, GuideCounts, GuideLabel, GuideLimit, GuideLimitKind, GuideOptions,
-    GuideReport, KeyGuide, LabelGuide, LinkGuide, PreambleGuide, RuleLabel, RuleLimit,
-    SectionGuide, guide,
-};
+pub use guide::{DocumentGuide, GuideOptions, GuideReport, guide};
 pub use harness::{
     ALL_HARNESSES, HarnessDirs, HarnessOptions, HarnessReport, HarnessResult, PartResult,
     diff as harness_diff, harness_ids, install as harness_install, status as harness_status,

@@ -7,7 +7,7 @@ use sokf_core::{CacheMode, Report, Severity};
 use crate::common;
 
 /// `SCHEMA` is the path of the Decision schema of the `clean` fixture.
-const SCHEMA: &str = "knowledge/schemas/decision.md";
+const SCHEMA: &str = "knowledge/schemas/decision.schema.md";
 
 /// `DOCUMENT` is the Decision document of the `clean` fixture.
 const DOCUMENT: &str = "knowledge/decisions/decision-single-binary.md";
@@ -44,12 +44,13 @@ const WARNED: [Warned; 5] = [
         )],
         None,
     ),
-    // An optional section that the scaffold leaves out.
+    // The deprecated `examples` of complete documents, which the engine
+    // still checks, though no example there stands for a combination.
     (
-        "TLMD_124",
+        "TL_147",
         &[(
             "prohibited-patterns:\n",
-            "  - heading: Notes\n    level: 2\n    optional: true\n    guidance: Notes on the decision.\n    blocks:\n      - kind: prose\nprohibited-patterns:\n",
+            "examples:\n  - document: |\n      ---\n      type: Decision\n      id: decision-tabs\n      title: Indent with tabs\n      ---\n\n      # Indent with tabs\n\n      ## Context\n\n      Each editor shows a tab at the width that its reader sets.\n\n      ## Decision\n\n      Every source file indents with tabs.\n\n      ## Consequences\n\n      - A reader sets the width of the indent.\nprohibited-patterns:\n",
         )],
         None,
     ),
@@ -62,16 +63,15 @@ const WARNED: [Warned; 5] = [
         )],
         Some("[markers]\ncheck = \"off\"\n"),
     ),
-    // A `sokf:optional` region left around the schema's fence.
+    // A `sokf:optional` region left before the schema's fence. The check
+    // reads the document only up to the line that closes the fence, so a
+    // region that ends in the guidance after it would have no end.
     (
         "TLMD_11",
-        &[
-            ("````yaml\n", "<!-- sokf:optional -->\n\n````yaml\n"),
-            (
-                "contains no TODO.'\n````\n",
-                "contains no TODO.'\n````\n\n<!-- /sokf:optional -->\n",
-            ),
-        ],
+        &[(
+            "````yaml\n",
+            "<!-- sokf:optional -->\n\n<!-- /sokf:optional -->\n\n````yaml\n",
+        )],
         None,
     ),
 ];
@@ -115,7 +115,7 @@ fn a_schema_that_draws_only_a_warning_still_checks_its_documents() {
 // sokf-tests: EXT-1_AC-5
 #[test]
 fn a_schema_that_draws_only_a_warning_still_checks_its_additional_files() {
-    let readme_schema = "knowledge/schemas/readme.md";
+    let readme_schema = "knowledge/schemas/readme.schema.md";
     for cache in [CacheMode::Off, CacheMode::On] {
         let tree = TempTree::fixture("clean");
         let schema = tree.read(readme_schema).replacen(

@@ -97,6 +97,27 @@ pub fn run_in(dir: &Path, args: &[&str]) -> (String, String, i32) {
     output(sokf().args(args).current_dir(dir))
 }
 
+/// `Examples` are the examples of a schema, one for each combination of its
+/// states: the states, joined by hyphens in the order of the lifecycle's keys,
+/// and the text of the example. A schema without a lifecycle has one example,
+/// whose states are empty.
+pub type Examples<'a> = &'a [(&'a str, &'a str)];
+
+/// `example_path` returns the path of the example at `states` of the Schema
+/// document at `schema`: the file beside it named after the schema and the
+/// states, such as `issue.open-bug.example.md`, or `note.example.md` when the
+/// states are empty.
+pub fn example_path(schema: &str, states: &str) -> String {
+    let stem = schema
+        .strip_suffix(".schema.md")
+        .expect("a schema's path ends in `.schema.md`");
+    if states.is_empty() {
+        format!("{stem}.example.md")
+    } else {
+        format!("{stem}.{states}.example.md")
+    }
+}
+
 /// A `Fixture` is a copy of a fixture repository in a temporary directory.
 /// Dropping the `Fixture` removes the directory.
 pub struct Fixture(pub PathBuf);
@@ -150,47 +171,13 @@ impl Fixture {
         fs::write(path, text).unwrap();
     }
 
-    /// `scaffold` runs `sokf new` with `args` and `--json`, and returns the
-    /// scaffold that the guide of the new document gives: the skeleton's
-    /// frontmatter with the example of each empty key, then the example of
-    /// each section that lies in no other, in order. It holds no guidance,
-    /// no marker, and no anchor.
-    pub fn scaffold(&self, args: &[&str]) -> String {
-        let mut all = vec!["new"];
-        all.extend(args);
-        all.push("--json");
-        let (out, err, code) = self.run(&all);
-        assert_eq!(code, 0, "{out}{err}");
-        let value: serde_json::Value = serde_json::from_str(&out).unwrap();
-        let guide = &value["guide"];
-        let example = |key: &str| {
-            guide["frontmatter"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|k| k["key"] == key)
-                .and_then(|k| k["example"].as_str())
-                .map(str::to_string)
-        };
-        let document = value["document"].as_str().unwrap();
-        let mut lines: Vec<String> = Vec::new();
-        for (i, line) in document.lines().enumerate() {
-            lines.push(match line.strip_suffix(':').and_then(example) {
-                Some(e) => e,
-                None => line.to_string(),
-            });
-            if i > 0 && line == "---" {
-                break;
-            }
+    /// `write_schema` writes `text` as the Schema document at `rel`, and each
+    /// of `examples` beside it, as `example_path` names it.
+    pub fn write_schema(&self, rel: &str, text: &str, examples: Examples) {
+        self.write(rel, text);
+        for (states, example) in examples {
+            self.write(&example_path(rel, states), example);
         }
-        let sections: Vec<&str> = guide["sections"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|s| s.get("parent").is_none())
-            .filter_map(|s| s["example"].as_str())
-            .collect();
-        format!("{}\n\n{}\n", lines.join("\n"), sections.join("\n\n"))
     }
 
     /// `files` returns the path and the bytes of every file under the copy,

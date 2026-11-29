@@ -3,7 +3,7 @@
 
 use tramlines_core::frontmatter::Host as FrontmatterHost;
 use tramlines_md::{
-    check::{self as engine, CheckOptions, Host, LabelFacts, ScaffoldFront, Subject},
+    check::{self as engine, CheckOptions, Host, LabelFacts, Subject},
     markdown::Dialect,
 };
 
@@ -19,13 +19,13 @@ use crate::{
         frontmatter::{CORE_KEYS, core_fields},
         keys::Label,
     },
-    scaffold::{self, SokfScaffold},
+    scaffold,
 };
 
 /// `SokfHost` is the host for one check of a document against `schema`.
 /// Its context holds the model and the knowledge that the checked file
 /// belongs to, and `core` holds the core fields of the document. The rules
-/// of the schema's `links` read `core`. In a scaffold, the host resolves no
+/// of the schema's `links` read `core`. In an example, the host resolves no
 /// target outside the document and reports each one as unknown.
 pub struct SokfHost<'a> {
     ctx: &'a Ctx<'a>,
@@ -62,11 +62,11 @@ impl Host for SokfHost<'_> {
 
     /// `image` returns the path of the file that a `sokf:<id>` image
     /// displays. For a sidecar, that path is the path of its asset
-    /// (FORMAT-2_AC-1). The path is unknown in a scaffold, and also for an
+    /// (FORMAT-2_AC-1). The path is unknown in an example, and also for an
     /// id that resolves to no document.
     // sokf-implements: FORMAT-2_AC-4
     fn image(&self, reference: &str) -> Subject {
-        if self.ctx.scaffold {
+        if self.ctx.example {
             return Subject::Unknown;
         }
         let label = Label::parse(reference);
@@ -86,7 +86,7 @@ impl Host for SokfHost<'_> {
     /// written. A sidecar's id, whole or with a region, resolves to the path
     /// of its asset, with `#<region>` appended when the marker specifies a
     /// region. Any other id resolves to a document. The target is unknown in
-    /// a scaffold, and also for an id that resolves to nothing. The generated
+    /// an example, and also for an id that resolves to nothing. The generated
     /// check reports an id that resolves to nothing.
     // sokf-implements: EXT-4_AC-1
     fn region(&self, target: &str) -> Subject {
@@ -98,7 +98,7 @@ impl Host for SokfHost<'_> {
         else {
             return Subject::Text(target.to_string());
         };
-        if self.ctx.scaffold {
+        if self.ctx.example {
             return Subject::Unknown;
         }
         let Some((_, doc)) = self
@@ -118,7 +118,7 @@ impl Host for SokfHost<'_> {
     }
 
     /// `label_words` gives the words of the label that `facts` describe from
-    /// sokf's texts in the language of the schema, as the host of a scaffold
+    /// sokf's texts in the language of the schema, as the host of a skeleton
     /// gives them, or `None`, so that the engine takes the label's key.
     // sokf-implements: SOKF_SCHEMA_105
     // sokf-implements: SOKF_SCHEMA_107
@@ -148,15 +148,12 @@ impl Host for SokfHost<'_> {
     /// that the check of any other schema matches no unit twice.
     // sokf-implements: EXT-5_AC-2
     fn records_accepted(&self) -> bool {
-        !self.ctx.scaffold && !self.schema.unit_types.is_empty()
+        !self.ctx.example && !self.schema.unit_types.is_empty()
     }
 
     /// `check` runs the rules of the schema's `links` on the document, after
-    /// the engine's rules. A gated `links` rule, one whose `only` limits it
-    /// to some lifecycle states, records each entry that it matches. The
-    /// engine's check of a scaffold's markers reads those records
-    /// (`TLMD_174`). It then checks the targets of the links in each unit that
-    /// a rule with `to-type` accepts.
+    /// the engine's rules. It then checks the targets of the links in each
+    /// unit that a rule with `to-type` accepts.
     fn check(
         &self,
         doc: &engine::DocView<'_>,
@@ -177,18 +174,19 @@ impl FrontmatterHost for SokfHost<'_> {
     /// `scalar_format` checks the two formats that SOKF adds. A `repo-path`
     /// value must be a `/`-rooted path to a file in the tree, and a
     /// `document-id` value must be the id of a document in the knowledge.
-    /// In a scaffold, `scalar_format` checks only that a `repo-path` value is
-    /// `/`-rooted, because a scaffold refers to no real file or document.
+    /// In an example, `scalar_format` checks only that a `repo-path` value is
+    /// `/`-rooted, because an example refers to no file or document of the
+    /// repository.
     // sokf-implements: EXT-6_AC-1
     fn scalar_format(&self, name: &str, value: &str) -> Option<Result<(), String>> {
         match name {
             "repo-path" => Some(match RepoPath::parse(value) {
                 None => Err(format!("is not a /-rooted path: `{value}`")),
-                Some(_) if self.ctx.scaffold => Ok(()),
+                Some(_) if self.ctx.example => Ok(()),
                 Some(p) if self.ctx.model.exists(&p) => Ok(()),
                 Some(_) => Err(format!("refers to a file that does not exist: `{value}`")),
             }),
-            "document-id" if self.ctx.scaffold => None,
+            "document-id" if self.ctx.example => None,
             "document-id" => {
                 let known = self
                     .ctx
@@ -212,26 +210,22 @@ impl FrontmatterHost for SokfHost<'_> {
     }
 }
 
-/// `SchemaHost` is the host for the engine's check of a schema against
-/// itself. It writes the frontmatter of each scaffold as `SokfScaffold`
-/// does, and it answers every other question as `SokfHost` answers it for
-/// a scaffold. A scaffold or an example therefore refers to no real file
-/// or document (FORMAT-1_AC-7). Its rules check the core fields of the
-/// frontmatter and the schema's `links`, so the engine holds each scaffold
-/// and each example to them.
+/// `SchemaHost` is the host for the engine's check of a schema and of its
+/// examples. It answers each question as `SokfHost` answers it for an
+/// example, so an example refers to no file or document of the repository
+/// (FORMAT-1_AC-7). Its rules check the core fields of the frontmatter and
+/// the schema's `links`, so the engine holds each example to them.
 pub struct SchemaHost<'a> {
     check: SokfHost<'a>,
-    scaffold: SokfScaffold<'a>,
 }
 
 impl<'a> SchemaHost<'a> {
-    /// `new` returns the host for the check of `schema`. `ctx` must be a
-    /// scaffold's context.
+    /// `new` returns the host for the check of `schema`. `ctx` must be an
+    /// example's context.
     pub fn new(ctx: &'a Ctx<'a>, schema: &'a SokfSchema) -> Self {
-        debug_assert!(ctx.scaffold);
+        debug_assert!(ctx.example);
         SchemaHost {
             check: SokfHost::new(ctx, schema, None),
-            scaffold: SokfScaffold::new(schema),
         }
     }
 }
@@ -259,26 +253,18 @@ impl Host for SchemaHost<'_> {
         self.check.region(target)
     }
 
-    fn scaffold_front(&self, states: &States) -> Option<ScaffoldFront> {
-        self.scaffold.scaffold_front(states)
-    }
-
     /// `label_words` gives each label the words that a check of a document
-    /// of the schema gives it, so that the engine holds each scaffold and each
-    /// example to the words of the schema's language.
+    /// of the schema gives it, so that the engine holds each example to the
+    /// words of the schema's language.
     fn label_words(&self, facts: &LabelFacts<'_>) -> Option<String> {
         self.check.label_words(facts)
     }
 
-    fn scaffold_label(&self, labels: &[String]) -> Option<String> {
-        self.scaffold.scaffold_label(labels)
-    }
-
-    /// `check` holds a scaffold or an example to the core fields of its
-    /// frontmatter and to the schema's `links`, which the engine doesn't
-    /// know. The engine reports each error on the schema. An additional file
-    /// has no frontmatter, so it has no core fields and no `links`. The
-    /// engine alone reports a frontmatter that doesn't parse.
+    /// `check` holds an example to the core fields of its frontmatter and to
+    /// the schema's `links`, which the engine doesn't know. Each error lies
+    /// at the example. An example of additional files has no frontmatter, so
+    /// it has no core fields and no `links`. The engine alone reports a
+    /// frontmatter that doesn't parse.
     // sokf-implements: EXT-1_AC-3
     fn check(
         &self,
@@ -325,9 +311,13 @@ pub fn check_against(
     locator: Locator,
 ) -> CheckOutput {
     let host = SokfHost::new(ctx, schema, view.core);
-    let options = CheckOptions {
-        scaffold: ctx.scaffold,
-    };
-    engine::check_against(view.engine(), &schema.core, states, &host, options, locator)
+    engine::check_against(
+        view.engine(),
+        &schema.core,
+        states,
+        &host,
+        CheckOptions::default(),
+        locator,
+    )
 }
 // sokf:end check-against

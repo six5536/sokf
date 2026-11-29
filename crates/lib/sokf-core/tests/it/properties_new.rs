@@ -1,60 +1,10 @@
-//! These property tests check how `sokf new` gates a template, fills its
-//! identity, writes a skeleton, and refuses bad input.
+//! These property tests check how `sokf new` fills the identity of a new
+//! document, writes a skeleton, and refuses bad input.
 
 use std::{collections::BTreeMap, fmt::Write as _};
 
 use proptest::prelude::*;
-use sokf_core::{
-    grammar::{Only, States},
-    markdown::is_only_marker,
-    scaffold,
-};
-
-/// One part of a generated template: its gate, its kind, and its position.
-#[derive(Debug, Clone)]
-struct Part {
-    only: Option<Only>,
-    kind: PartKind,
-    n: usize,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum PartKind {
-    Key,
-    Section,
-    Block,
-    Fence,
-}
-
-fn only(state: Option<&str>, kind: Option<&str>) -> Option<Only> {
-    let mut map = BTreeMap::new();
-    if let Some(s) = state {
-        map.insert("state".to_string(), vec![s.to_string()]);
-    }
-    if let Some(k) = kind {
-        map.insert("kind".to_string(), vec![k.to_string()]);
-    }
-    if map.is_empty() {
-        None
-    } else {
-        Some(Only(map))
-    }
-}
-
-fn marker_text(o: &Only) -> String {
-    o.0.iter()
-        .map(|(k, v)| format!("{k}={}", v.join(",")))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn arb_only() -> impl Strategy<Value = Option<Only>> {
-    (
-        prop::option::of(prop::sample::select(vec!["open", "closed"])),
-        prop::option::of(prop::sample::select(vec!["bug", "feature"])),
-    )
-        .prop_map(|(s, k)| only(s, k))
-}
+use sokf_core::{grammar::States, scaffold};
 
 fn arb_states() -> impl Strategy<Value = States> {
     (
@@ -67,98 +17,6 @@ fn arb_states() -> impl Strategy<Value = States> {
                 ("kind".to_string(), vec![k.to_string()]),
             ]))
         })
-}
-
-/// `arb_parts` generates keys, then blocks and fences, then sections. A block
-/// after a section belongs to that section, so only this order keeps the
-/// parts independent.
-fn arb_parts() -> impl Strategy<Value = Vec<Part>> {
-    let key = arb_only().prop_map(|o| (o, PartKind::Key));
-    let block = (
-        arb_only(),
-        prop::sample::select(vec![PartKind::Block, PartKind::Fence]),
-    );
-    let section = arb_only().prop_map(|o| (o, PartKind::Section));
-    (
-        prop::collection::vec(key, 0..3),
-        prop::collection::vec(block, 0..3),
-        prop::collection::vec(section, 1..4),
-    )
-        .prop_map(|(k, b, s)| {
-            k.into_iter()
-                .chain(b)
-                .chain(s)
-                .enumerate()
-                .map(|(n, (only, kind))| Part { only, kind, n })
-                .collect()
-        })
-}
-
-/// `render` writes the template with its markers. Given `states`, it instead
-/// writes the expected result of gating the template, without markers.
-fn render(parts: &[Part], states: Option<&States>) -> String {
-    let admitted = |p: &Part| states.is_none_or(|s| p.only.as_ref().is_none_or(|o| o.admits(s)));
-    let mut fm = String::from("---\ntype: Issue\nid: x\n");
-    let mut body = String::from("\n# Title\n\nIntro.\n\n");
-    for p in parts {
-        let marker = p.only.as_ref().map(marker_text);
-        match p.kind {
-            PartKind::Key => {
-                if !admitted(p) {
-                    continue;
-                }
-                match (&marker, states) {
-                    (Some(m), None) => {
-                        let _ = write!(fm, "k{}: # sokf:only {m}\n  - deep\n", p.n);
-                    }
-                    _ => {
-                        let _ = write!(fm, "k{}:\n  - deep\n", p.n);
-                    }
-                }
-            }
-            PartKind::Section | PartKind::Block => {
-                if !admitted(p) {
-                    continue;
-                }
-                if let (Some(m), None) = (&marker, states) {
-                    let _ = writeln!(body, "<!-- sokf:only {m} -->");
-                }
-                if matches!(p.kind, PartKind::Section) {
-                    let _ = write!(body, "## S{}\n\nPara {}.\n\n### Sub\n\nMore.\n\n", p.n, p.n);
-                } else {
-                    // A code fence is always a block of its own, whereas
-                    // adjacent paragraphs merge into one prose block and
-                    // adjacent lists into one loose list.
-                    let _ = write!(body, "```\nblock {}\n```\n\n", p.n);
-                }
-            }
-            PartKind::Fence => {
-                // A marker inside a fence is text and is never gated.
-                body.push_str("```\n<!-- sokf:only state=closed -->\ntext\n```\n\n");
-            }
-        }
-    }
-    format!("{fm}---\n{body}")
-}
-
-// sokf-tests: EXT_P-4
-proptest! {
-    #![proptest_config(crate::common::proptest_cases::cases(256))]
-
-    #[test]
-    fn gate_is_the_copying_rule(parts in arb_parts(), states in arb_states()) {
-        let template = render(&parts, None);
-        let gated = scaffold::gate(&template, &states);
-        let expected = render(&parts, Some(&states));
-        prop_assert_eq!(&gated, &expected);
-        let mut in_fence = false;
-        for line in gated.lines() {
-            if line.starts_with("```") {
-                in_fence = !in_fence;
-            }
-            prop_assert!(in_fence || !is_only_marker(line), "{line}");
-        }
-    }
 }
 
 /// One frontmatter line of a generated template.
@@ -281,14 +139,12 @@ fn issue_schema() -> sokf_core::grammar::SokfSchema {
         LifecycleDimension {
             key: "state".into(),
             states: vec!["open".into(), "closed".into()],
-            guidance: None,
             line: 1,
             extensions: BTreeMap::default(),
         },
         LifecycleDimension {
             key: "kind".into(),
             states: vec!["bug".into(), "feature".into()],
-            guidance: None,
             line: 2,
             extensions: BTreeMap::default(),
         },
@@ -299,7 +155,7 @@ fn issue_schema() -> sokf_core::grammar::SokfSchema {
     }
 }
 
-use common::{TempTree, new_options, not_missing, on};
+use common::{TempTree, new_options, not_missing};
 use sokf_core::{CacheMode, NewOptions};
 
 use crate::common;
@@ -404,16 +260,13 @@ proptest! {
 }
 
 /// A generated section records the state it is gated on, the kind of block
-/// it holds, whether a pattern constrains the block's text, and, if none
-/// does, whether the block has an `example`. A pattern must come with an
-/// example. Otherwise, the grammar refuses the schema before sokf tries to
-/// derive a scaffold from it.
+/// it holds, and whether a pattern constrains the block's text. The schema
+/// holds no example, because the skeleton takes none from it.
 #[derive(Debug, Clone)]
 struct Shape {
     gate: Option<&'static str>,
     kind: &'static str,
     shaped: bool,
-    example: bool,
 }
 
 fn arb_shape() -> impl Strategy<Value = Shape> {
@@ -428,21 +281,15 @@ fn arb_shape() -> impl Strategy<Value = Shape> {
             "table",
         ]),
         any::<bool>(),
-        any::<bool>(),
     )
-        .prop_map(|(gate, kind, shaped, example)| Shape {
-            gate,
-            kind,
-            shaped,
-            example,
-        })
+        .prop_map(|(gate, kind, shaped)| Shape { gate, kind, shaped })
 }
 
 /// `schema_of` writes a schema with one section for each shape, and the
 /// schema declares no `templates`.
 fn schema_of(shapes: &[Shape]) -> String {
     let mut s = String::from(
-        "---\ntype: Schema\nid: schema-gen\ndescription: A schema from which sokf derives a template.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: state, states: [draft, done] }\nfrontmatter:\n  type:\n    const: Gen\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks: []\n",
+        "---\ntype: Schema\nid: schema-gen\ndescription: A schema from which sokf derives a skeleton.\n---\n\n````yaml\nline-limit: 0\nlifecycle:\n  - { key: state, states: [draft, done] }\nfrontmatter:\n  type:\n    const: Gen\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks: []\n",
     );
     for (i, shape) in shapes.iter().enumerate() {
         let _ = write!(s, "  - heading: S{i}\n    level: 2\n");
@@ -456,18 +303,8 @@ fn schema_of(shapes: &[Shape]) -> String {
         if shape.kind == "table" {
             s.push_str("        columns: [Name, Meaning]\n");
         }
-        let text = if shape.kind == "table" {
-            "ONE | what it means"
-        } else {
-            "ONE thing"
-        };
         if shape.shaped {
-            let _ = write!(
-                s,
-                "        each:\n          pattern: '^ONE'\n          example: {text}\n"
-            );
-        } else if shape.example {
-            let _ = writeln!(s, "        example: {text}");
+            s.push_str("        each:\n          pattern: '^ONE'\n");
         }
     }
     s.push_str("````\n");
@@ -477,34 +314,17 @@ fn schema_of(shapes: &[Shape]) -> String {
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(64))]
 
-    /// Deriving a scaffold either succeeds or fails with a reason. When it
-    /// fails, the schema's report gives that reason. When it succeeds, the
-    /// scaffolds satisfy the schema, their markers agree with its gates, and
-    /// `sokf new` writes a document at each state that lacks only what its
-    /// writer writes.
+    /// The skeleton that `sokf new` writes at each state of a generated
+    /// schema lacks only what its writer writes. The schema has no examples,
+    /// so the check of the schema reports each missing one, which this
+    /// property leaves aside.
+    // sokf-tests: CLI_P-24
     #[test]
-    fn a_derivation_passes_its_own_schema_or_refuses_by_name(
+    fn the_skeleton_of_any_schema_lacks_only_what_its_writer_writes(
         shapes in prop::collection::vec(arb_shape(), 1..4)
     ) {
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/gen.md", &schema_of(&shapes));
-        let report = tree.validate(false, sokf_core::CacheMode::Off);
-        let mine: Vec<&str> = on(&report.errors, "gen.md")
-            .map(|f| f.message.as_str())
-            .collect();
-        // A block with no example is the one thing that stops the
-        // derivation, and the report says so. It reports nothing else.
-        let refused = shapes.iter().any(|s| !s.shaped && !s.example);
-        if refused {
-            prop_assert!(
-                mine.iter().all(|m| m.starts_with("the schema derives no scaffold:")),
-                "{mine:?}"
-            );
-            return Ok(());
-        }
-        prop_assert!(mine.is_empty(), "{mine:?}");
-        // The skeleton that `sokf new` writes reports only the parts that
-        // its writer has still to write.
+        tree.write("knowledge/schemas/gen.schema.md", &schema_of(&shapes));
         for state in ["draft", "done"] {
             let mut o = new_options(tree.dir(), "Gen");
             o.id = Some(format!("gen-{state}"));
@@ -521,13 +341,12 @@ proptest! {
     }
 }
 
-/// `scaffolding` returns whether `line` of a derived body is scaffolding that
-/// the schema determines: a blank line, a marker, a fence line, a table's
-/// header or rule, or a heading.
+/// `scaffolding` returns whether `line` of a skeleton's body is what the
+/// schema determines: a blank line, a fence line, a table's header or rule,
+/// or a heading.
 fn scaffolding(line: &str) -> bool {
     let t = line.trim();
     t.is_empty()
-        || t.starts_with("<!--")
         || t.starts_with("```")
         || t.starts_with('#')
         || t == "| Name | Meaning |"
@@ -537,39 +356,23 @@ fn scaffolding(line: &str) -> bool {
 proptest! {
     #![proptest_config(crate::common::proptest_cases::cases(64))]
 
-    /// A derivation invents nothing: in the document that `sokf new` creates,
-    /// and in the example of each section that its guide gives, every line
-    /// after the frontmatter either is scaffolding that the schema determines
-    /// or contains text from one of the schema's `example` values.
+    /// A skeleton invents nothing: in the document that `sokf new` creates,
+    /// every line after the frontmatter is what the schema determines.
+    // sokf-tests: CLI-6_AC-126
     #[test]
-    fn a_derivation_invents_nothing(
+    fn a_skeleton_invents_nothing(
         shapes in prop::collection::vec(arb_shape(), 1..4)
     ) {
-        prop_assume!(!shapes.iter().any(|s| !s.shaped && !s.example));
         let tree = TempTree::fixture("clean");
-        tree.write("knowledge/schemas/gen.md", &schema_of(&shapes));
-        let stated = ["ONE thing", "ONE | what it means"];
+        tree.write("knowledge/schemas/gen.schema.md", &schema_of(&shapes));
         for state in ["draft", "done"] {
             let mut o = new_options(tree.dir(), "Gen");
             o.id = Some(format!("gen-{state}"));
             o.states = vec![("state".into(), state.to_string())];
             let made = sokf_core::new(&tree.root(), &o).unwrap();
-            // The body of the skeleton, and the examples of the sections that
-            // the guide gives, which the scaffold writes.
-            let skeleton = made.document.splitn(3, "---\n").nth(2).unwrap_or_default();
-            let sections: Vec<String> = made
-                .guide
-                .iter()
-                .flat_map(|g| g.sections.iter().filter_map(|s| s.example.clone()))
-                .collect();
-            let body = format!("{skeleton}\n{}", sections.join("\n\n"));
+            let body = made.document.splitn(3, "---\n").nth(2).unwrap_or_default();
             for line in body.lines() {
-                prop_assert!(
-                    scaffolding(line) || stated.iter().any(|s| line.contains(s)),
-                    "`{}` in\n{}",
-                    line,
-                    body
-                );
+                prop_assert!(scaffolding(line), "`{}` in\n{}", line, body);
             }
         }
     }

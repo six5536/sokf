@@ -15,9 +15,22 @@ fn a_format_patch_states_only_its_difference() {
     // The schema patches the shared story format and drops its key, because
     // the heading holds the key. A null in the patch removes the field, as
     // in an RFC 7386 merge patch, so the patch also removes the template.
-    tree.write(
-        "knowledge/schemas/story.md",
+    tree.write_schema(
+        "knowledge/schemas/story.schema.md",
         "---\ntype: Schema\nid: schema-story\ndescription: A story with no key of its own.\n---\n\n````yaml\nline-limit: 0\nformats:\n  user-story:\n    patch: true\n    key: null\n    template: null\n    pattern: '^AS AN? .+, I WANT .+, SO THAT .+\\.$'\n    example: \"AS A user, I WANT a thing, SO THAT a benefit.\"\nfrontmatter:\n  type:\n    const: Story\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        each:\n          format: user-story\n````\n",
+        &[(
+            "",
+            r"---
+type: Story
+id: story-example
+title: Story example
+---
+
+# Story example
+
+AS A user, I WANT a thing, SO THAT a benefit.
+",
+        )],
     );
     // The patch inherits a ban, and that ban still applies. Validation doesn't
     // demand the key that the patch removed.
@@ -36,12 +49,15 @@ fn a_format_patch_states_only_its_difference() {
     );
     // Validation reports a patch of a format that no lower layer defines.
     tree.write(
-        "knowledge/schemas/ghost.md",
+        "knowledge/schemas/ghost.schema.md",
         "---\ntype: Schema\nid: schema-ghost\ndescription: A patch of nothing.\n---\n\n````yaml\nline-limit: 0\nformats:\n  nowhere:\n    patch: true\n    example: x\nfrontmatter:\n  type:\n    const: Ghost\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks: []\n````\n",
     );
-    let ghost: Vec<String> = on(&tree.validate(false, CacheMode::Off).errors, "ghost.md")
-        .map(sokf_core::report_message)
-        .collect();
+    let ghost: Vec<String> = on(
+        &tree.validate(false, CacheMode::Off).errors,
+        "ghost.schema.md",
+    )
+    .map(sokf_core::report_message)
+    .collect();
     assert_eq!(
         ghost,
         vec!["format `nowhere` patches no farther entry (TL_41)"]
@@ -51,9 +67,22 @@ fn a_format_patch_states_only_its_difference() {
 #[test]
 fn a_prohibition_skips_a_code_span_across_lines() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/bold.md",
-        "---\ntype: Schema\nid: schema-bold\ndescription: No bold text.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Bold\nprohibited-patterns:\n  - pattern: '\\*\\*'\n    message: The body contains no bold text.\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        example: 'One line of prose.'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/bold.schema.md",
+        "---\ntype: Schema\nid: schema-bold\ndescription: No bold text.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Bold\nprohibited-patterns:\n  - pattern: '\\*\\*'\n    message: The body contains no bold text.\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Bold
+id: bold-example
+title: Bold example
+---
+
+# Bold example
+
+One line of prose.
+",
+        )],
     );
     // The code span opens on one line and closes on the next.
     tree.write(
@@ -85,9 +114,7 @@ sections:
         max: { hard: 1, when-at-limit: 'Put the detail in the list.' }
         each:
           pattern: '^[A-Z][a-z]'
-          example: 'The lead.'
       - kind: blockquote
-        example: 'One quoted line.'
         optional: true
         max: { hard: 1, when-at-limit: 'Put the rest of the reason in the lead.' }
       - kind: prose
@@ -95,14 +122,34 @@ sections:
         each:
           text: CRITERIA
       - kind: bullet-list
-        example: 'One item.'
 ````
 ";
+
+/// The example of `RUN_SCHEMA`.
+const RUN_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Run
+id: run-example
+title: Run example
+---
+
+# Run example
+
+The lead.
+
+> One quoted line.
+
+CRITERIA
+
+- One item.
+",
+)];
 
 #[test]
 fn consecutive_prose_rules_divide_one_run() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/run.md", RUN_SCHEMA);
+    tree.write_schema("knowledge/schemas/run.schema.md", RUN_SCHEMA, RUN_EXAMPLES);
     // With the quote between them, the label is a block of its own.
     tree.write(
         "knowledge/run-a.md",
@@ -148,9 +195,26 @@ fn consecutive_prose_rules_divide_one_run() {
 #[test]
 fn lines_govern_an_html_block_and_bounds_hold_over_units() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/page.md",
-        "---\ntype: Schema\nid: schema-page\ndescription: An html block and a bounded list.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: html\n        each:\n          lines-open: true\n          lines:\n            - select-pattern: '<script'\n              rule-id: script\n              min: 0\n              max: { hard: 0, when-at-limit: 'Remove the script: the page runs no code.' }\n      - kind: bullet-list\n        rules:\n          - pattern: '^NOTE: '\n            min: 2\n            example: 'NOTE: one'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/page.schema.md",
+        "---\ntype: Schema\nid: schema-page\ndescription: An html block and a bounded list.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Page\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: html\n        each:\n          lines-open: true\n          lines:\n            - select-pattern: '<script'\n              rule-id: script\n              min: 0\n              max: { hard: 0, when-at-limit: 'Remove the script: the page runs no code.' }\n      - kind: bullet-list\n        rules:\n          - pattern: '^NOTE: '\n            min: 2\n````\n",
+        &[(
+            "",
+            r"---
+type: Page
+id: page-example
+title: Page example
+---
+
+# Page example
+
+<div>
+</div>
+
+- NOTE: one
+- NOTE: two
+",
+        )],
     );
     // The line rule for `<script` allows no such line, so a block with no
     // script, such as the template's, passes. The `NOTE: ` rule on the
@@ -174,9 +238,22 @@ fn lines_govern_an_html_block_and_bounds_hold_over_units() {
 #[test]
 fn a_free_block_order_never_divides_a_run() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/free.md",
-        "---\ntype: Schema\nid: schema-free\ndescription: Two prose rules, order free.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Free\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks-ordered: false\n    blocks:\n      - kind: prose\n        example: 'One line of prose.'\n        max: { hard: 1, when-at-limit: 'Put the label in a block of its own.' }\n      - kind: prose\n        max: { hard: 1, when-at-limit: 'Remove the repeated LABEL line.' }\n        optional: true\n        each:\n          text: LABEL\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/free.schema.md",
+        "---\ntype: Schema\nid: schema-free\ndescription: Two prose rules, order free.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Free\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks-ordered: false\n    blocks:\n      - kind: prose\n        max: { hard: 1, when-at-limit: 'Put the label in a block of its own.' }\n      - kind: prose\n        max: { hard: 1, when-at-limit: 'Remove the repeated LABEL line.' }\n        optional: true\n        each:\n          text: LABEL\n````\n",
+        &[(
+            "",
+            r"---
+type: Free
+id: free-example
+title: Free example
+---
+
+# Free example
+
+One line of prose.
+",
+        )],
     );
     // One run of two paragraphs stays one block, so the label never reaches
     // the second rule and the block holds one paragraph too many.
@@ -198,9 +275,24 @@ fn a_free_block_order_never_divides_a_run() {
 #[test]
 fn a_paired_key_may_be_unique_beyond_its_document() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/comp.md",
-        "---\ntype: Schema\nid: schema-comp\ndescription: One section per component, keys unique repository-wide.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Comp\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        rule-id: components\n        each:\n          pattern: '^(?P<k>[a-z][a-z0-9-]*):'\n          key: k\n          example: 'parser: reads the source'\n          unique: repository\n  - heading: { pattern: '^(?P<k>[a-z][a-z0-9-]*) detail$', key: k, unique: repository, example: parser detail }\n    guidance: One section per component.\n    level: 2\n    repeat: true\n    for-each-key-of: components\n    blocks: []\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/comp.schema.md",
+        "---\ntype: Schema\nid: schema-comp\ndescription: One section per component, keys unique repository-wide.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Comp\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        rule-id: components\n        each:\n          pattern: '^(?P<k>[a-z][a-z0-9-]*):'\n          key: k\n          unique: repository\n  - heading: { pattern: '^(?P<k>[a-z][a-z0-9-]*) detail$', key: k, unique: repository }\n    level: 2\n    repeat: true\n    for-each-key-of: components\n    blocks: []\n````\n",
+        &[(
+            "",
+            r#"---
+type: Comp
+id: comp-example
+title: Comp example
+---
+
+# Comp example
+
+- parser: reads the source
+
+## <a id="parser"></a>parser detail
+"#,
+        )],
     );
     tree.write(
         "knowledge/comp-a.md",
@@ -235,7 +327,7 @@ fn a_paired_key_may_be_unique_beyond_its_document() {
 #[test]
 fn fix_repairs_a_paragraph_that_came_from_a_divided_run() {
     let tree = TempTree::fixture("clean");
-    tree.write("knowledge/schemas/run.md", RUN_SCHEMA);
+    tree.write_schema("knowledge/schemas/run.schema.md", RUN_SCHEMA, RUN_EXAMPLES);
     // The lead and the label are one run, and the matcher divides it into two
     // halves. The label that the repair rewrites is the second half.
     tree.write(
@@ -291,12 +383,30 @@ sections:
         lang: text
         each:
           prohibited-patterns: [{pattern: '\bTODO\b', message: 'A finished document contains no TODO.'}]
-          example: cargo test --workspace
       - kind: bullet-list
         each:
           format: user-story
 ````
 ";
+
+/// The example of `BANNED_SCHEMA`.
+const BANNED_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r#"---
+type: Banned
+id: banned-example
+title: Banned example
+---
+
+# Banned example
+
+```text
+cargo test --workspace
+```
+
+- <a id="st-1"></a>ST-1: AS A user, I WANT a click on a file name to open the file in the editor, SO THAT I go from a compiler error to the code in one click.
+"#,
+)];
 
 // A ban on a unit rule applies to the text of the unit, fence included. A
 // ban on a format applies to every line bound to the format. The
@@ -306,7 +416,11 @@ sections:
 fn a_unit_ban_and_a_format_ban_read_what_their_rule_governs() {
     let tree = TempTree::fixture("clean");
     tree.take_requirement_formats();
-    tree.write("knowledge/schemas/banned.md", BANNED_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/banned.schema.md",
+        BANNED_SCHEMA,
+        BANNED_EXAMPLES,
+    );
     tree.write(
         "knowledge/banned-a.md",
         "---\ntype: Banned\nid: banned-a\ntitle: Alpha\n---\n\n# Alpha\n\n```text\nTODO pin the toolchain\n```\n\n- CLI-9: AS A user, I WANT a thing, SO THAT it SHALL work.\n",

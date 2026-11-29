@@ -100,12 +100,14 @@ pub(super) struct SyncState {
     /// The files that the run read, by path, each with the row that the
     /// commit writes for it.
     walked: HashMap<RepoPath, Row>,
-    /// The candidate files that the walk lists. The store doesn't have
-    /// their stat, because they are new or their stat changed. A run
-    /// reads a candidate only when a check or a scan for markers needs it,
-    /// so the store keeps only the stat of a candidate, with no hash. When the
-    /// stat of a candidate differs from the stat in the store, the
-    /// documents that include or link it count as changed.
+    /// The candidate files and the examples that the walk lists. The store
+    /// doesn't have their stat, because they are new or their stat changed.
+    /// A run reads a candidate only when a check or a scan for markers needs
+    /// it, and an example only when the check of its schema runs, so the
+    /// store keeps only the stat of such a file, with no hash. When the stat
+    /// of a candidate differs from the stat in the store, the documents that
+    /// include or link it count as changed, and when the stat of an example
+    /// differs, its schema does.
     pub(super) candidates: BTreeMap<RepoPath, Stat>,
     /// The number of files that the sync judged unchanged by their stat,
     /// without reading them.
@@ -274,17 +276,17 @@ impl Cache {
     /// sync by at least `RACY_MARGIN`, and the store has a hash for it or it
     /// is a candidate. `judge` counts an unchanged file, and holds any other
     /// file with its row, among the candidates too when it is one.
+    // sokf-implements: CACHE-1_AC-101
     fn judge(&self, state: &mut SyncState, f: &crate::WalkedFile, row: Option<Row>) {
+        let stat_only = stat_only(f.kind);
         let unchanged = row.as_ref().is_some_and(|row| {
-            (row.hash.is_some() || f.kind == FileKind::Candidate)
-                && row.stat == f.stat
-                && self.outside_margin(f.stat)
+            (row.hash.is_some() || stat_only) && row.stat == f.stat && self.outside_margin(f.stat)
         });
         if unchanged {
             state.unchanged += 1;
             return;
         }
-        if f.kind == FileKind::Candidate {
+        if stat_only {
             state.candidates.insert(f.path.clone(), f.stat);
         }
         state.known.insert(f.path.clone(), row);
@@ -481,8 +483,8 @@ impl Cache {
         }
     }
 
-    /// `pending_candidates` returns the candidate files that the walk lists.
-    /// The store doesn't have their stat. Each is paired with a flag that
+    /// `pending_candidates` returns the candidate files and the examples that
+    /// the walk lists. The store doesn't have their stat. Each is paired with a flag that
     /// says whether the store has no row for it yet. The documents that
     /// include or link such a file count as changed, although the run
     /// doesn't read the file (CACHE-1_AC-26). For a candidate that the run
@@ -622,15 +624,17 @@ impl Cache {
                 }
                 put(path, row)?;
             }
-            // The row of a candidate that the run didn't read is its stat
-            // alone.
+            // The row of a candidate or an example that the run didn't read
+            // is its stat alone.
             for (path, stat) in &state.candidates {
                 if state.walked.contains_key(path) {
                     continue;
                 }
+                let (kind, root) =
+                    Self::listed(state, path).unwrap_or((kind_code(FileKind::Candidate), None));
                 let row = Row {
-                    kind: kind_code(FileKind::Candidate),
-                    root: Self::listed(state, path).and_then(|(_, root)| root),
+                    kind,
+                    root,
                     stat: *stat,
                     hash: None,
                     row_hash: None,
@@ -702,6 +706,14 @@ fn row_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
     })
 }
 
+/// `stat_only` says whether the store keeps only the stat of a file of
+/// `kind`: a candidate, which a run reads only when a check or a scan for
+/// markers needs it, or an example, which only the check of its schema
+/// reads.
+fn stat_only(kind: FileKind) -> bool {
+    matches!(kind, FileKind::Candidate | FileKind::Example)
+}
+
 /// `kind_code` returns the code that the store keeps for a `FileKind`.
 fn kind_code(kind: FileKind) -> u8 {
     match kind {
@@ -710,6 +722,7 @@ fn kind_code(kind: FileKind) -> u8 {
         FileKind::Schema => 2,
         FileKind::Document => 3,
         FileKind::Candidate => 4,
+        FileKind::Example => 5,
     }
 }
 
@@ -721,6 +734,7 @@ pub(super) fn kind_of(code: u8) -> FileKind {
         1 => FileKind::Index,
         2 => FileKind::Schema,
         3 => FileKind::Document,
+        5 => FileKind::Example,
         _ => FileKind::Candidate,
     }
 }

@@ -41,7 +41,7 @@ fn a_record_of_sokf_0_8_converts_or_warns_until_a_forced_install() {
     // The skill of an older sokf, with the record that sokf 0.8 wrote.
     let skill = f.path(".claude/skills/sokf/SKILL.md");
     let text = fs::read_to_string(&skill).unwrap();
-    let older = text.replace("# SOKF v0.7 agent reference", "# SOKF v0.6 agent reference");
+    let older = text.replace("# SOKF v0.8 agent reference", "# SOKF v0.7 agent reference");
     assert_ne!(older, text);
     fs::write(&skill, &older).unwrap();
     f.write(".sokf/harness.toml", RECORD_OF_0_8);
@@ -78,7 +78,7 @@ fn a_record_of_sokf_0_8_converts_or_warns_until_a_forced_install() {
         "{patch}"
     );
     assert!(
-        patch.contains("\n-# SOKF v0.7 agent reference\n+# SOKF v0.6 agent reference\n"),
+        patch.contains("\n-# SOKF v0.8 agent reference\n+# SOKF v0.7 agent reference\n"),
         "{patch}"
     );
     // The first install converts the record of the current parts, and leaves

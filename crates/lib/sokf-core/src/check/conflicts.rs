@@ -95,6 +95,6 @@ mod tests {
         assert_eq!(lines("/knowledge/a.md", &cr), vec![14]);
         // The fence of a schema is the schema, so its markers count.
         let schema = "---\ntype: Schema\nid: schema-a\n---\n\n````yaml\n<<<<<<< x\n````\n";
-        assert_eq!(lines("/knowledge/schemas/a.md", schema), vec![7]);
+        assert_eq!(lines("/knowledge/schemas/a.schema.md", schema), vec![7]);
     }
 }

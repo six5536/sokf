@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use tramlines_core::{grammar::Lowerer, text};
 use tramlines_md::{check, grammar::lower_common};
 
-use super::{Block, Limit, RegexCache, RuleCommon, Schema, States, TypeRegistry, Unit};
+use super::{Block, Limit, RegexCache, RuleCommon, Schema, TypeRegistry, Unit};
 use crate::{Finding, RepoPath, Spanned};
 
 /// `Dispatch` says which files a schema governs (`SOKF_SCHEMA_3`).
@@ -37,8 +37,6 @@ pub struct LinkRule {
     /// bounds them, and a soft one bounds nothing. Its `when-at-limit` says
     /// what the writer does at the limit.
     pub max: Option<Limit>,
-    /// `guidance`: the reason for the link, shown with the link.
-    pub guidance: Option<String>,
 }
 
 /// `CitedFrom` says what a `cited-by` entry counts as a citation
@@ -172,14 +170,6 @@ pub fn glob_inside(glob: &str, dir: &RepoPath) -> bool {
     prefix.starts_with(&dir)
 }
 
-impl LinkRule {
-    /// `banned` reports whether a hard limit of 0 bans the links of the
-    /// rule, so that a scaffold and a guide leave the rule out.
-    pub fn banned(&self) -> bool {
-        self.max.as_ref().and_then(Limit::hard) == Some(0)
-    }
-}
-
 impl SokfSchema {
     /// `type_root` returns the schema's `root`, the directory that holds
     /// the type's documents, as a path in the repository, when the schema
@@ -266,15 +256,6 @@ impl SokfSchema {
     /// is, whether the schema declares `asset-files` (`SOKF_SCHEMA_11`).
     pub fn has_assets(&self) -> bool {
         !self.asset_files.is_empty()
-    }
-
-    /// `written_links` returns the link rules that a scaffold and a guide
-    /// show at `states`: each rule that the states admit, less each rule
-    /// that a hard limit of 0 bans.
-    pub fn written_links<'s>(&'s self, states: &'s States) -> impl Iterator<Item = &'s LinkRule> {
-        self.links
-            .iter()
-            .filter(|r| r.common.only.admits(states) && !r.banned())
     }
 
     /// `is_path` reports whether the lifecycle dimension `key` declares `path`.
@@ -454,8 +435,8 @@ impl<'a> Lowering<'a> {
 
     /// `check_labels` refuses each key of `labels` other than `human` and
     /// `agent`, the attribution labels, because sokf gives no other label its
-    /// words or a meaning, and `labels` without one of the two, because a
-    /// scaffold would then label what an agent writes `[human]`.
+    /// words, and `labels` without one of the two, because a skeleton would
+    /// then label what an agent writes `[human]`.
     // sokf-implements: SOKF_SCHEMA_104
     fn check_labels(&mut self) {
         let Some(labels) = self.yaml.get("labels") else {
@@ -562,10 +543,6 @@ impl<'a> Lowering<'a> {
                 to_type: node.get("to-type").map(list).unwrap_or_default(),
                 min,
                 max,
-                guidance: node
-                    .get("guidance")
-                    .and_then(|g| g.as_str())
-                    .map(str::to_string),
             });
         }
         self.findings.append(&mut limits.findings);

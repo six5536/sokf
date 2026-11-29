@@ -63,7 +63,7 @@ expression: "json(&tree, query(&[\".\"], 1))"
     },
     {
       "kind": "document",
-      "path": "/knowledge/schemas/subsystem.md",
+      "path": "/knowledge/schemas/subsystem.schema.md",
       "type": "Schema",
       "id": "subsystem",
       "title": "Subsystem",

@@ -44,6 +44,7 @@ fn a_renamed_from_that_is_not_a_list_is_reported() {
 }
 
 // sokf-tests: SOKF_FORMAT_3
+// sokf-tests: FORMAT-6_AC-3
 #[test]
 fn schemas_holds_only_schema_documents_and_the_index() {
     let tree = TempTree::fixture("clean");
@@ -58,7 +59,7 @@ fn schemas_holds_only_schema_documents_and_the_index() {
         .collect();
     let says = |path: &str| {
         format!(
-            "{path}:0: `schemas/` holds only Schema documents, each directly in it, and the index (SOKF_FORMAT_3)"
+            "{path}:0: `schemas/` holds only the index and, each directly in it, Schema documents, named `<name>.schema.md`, and their examples, named `<name>.<states>.example.md` (SOKF_FORMAT_3)"
         )
     };
     assert_eq!(

@@ -6,7 +6,7 @@ use common::{TempTree, json, on, said};
 use sokf_core::CacheMode;
 
 use crate::{
-    cited_by::{STORIES_SCHEMA, stories},
+    cited_by::{STORIES_EXAMPLES, STORIES_SCHEMA, stories},
     common,
 };
 
@@ -16,11 +16,34 @@ use crate::{
 fn a_key_captured_twice_by_one_rule_is_reported_once() {
     let tree = TempTree::fixture("clean");
     // The list and the fence both capture the key under the section's id.
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n          example: 'P-1: a part'\n      - kind: code\n        lang: text\n        example: 'P-1'\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              unique: knowledge\n              example: 'P-1'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="p-1"></a>P-1: a part
+
+<a id="p-2"></a>
+
+```text
+P-2
+```
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- P-1: a part\n\n```text\nP-1\n```\n",
@@ -45,11 +68,32 @@ fn a_key_captured_twice_by_one_rule_is_reported_once() {
 #[test]
 fn a_key_that_a_fence_repeats_is_filed_under_its_anchor() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>_[A-Z][a-z]+_): .+$'\n          key: p\n          unique: knowledge\n          example: '_Ab_: a part'\n      - kind: code\n        lang: text\n        example: '_Ab_'\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n              example: '_Ab_'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>_[A-Z][a-z]+_): .+$'\n          key: p\n          unique: knowledge\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="ab"></a>_Ab_: a part
+
+```text
+_Ab_
+```
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- *Ab*: a part\n\n```text\n_Ab_\n```\n",
@@ -76,11 +120,32 @@ fn a_key_that_a_fence_repeats_is_filed_under_its_anchor() {
 #[test]
 fn a_key_that_a_fence_pairs_with_is_one_key() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n          example: 'Ab: a part'\n      - kind: code\n        lang: text\n        example: 'Ab'\n        each:\n          lines:\n            - pattern: '^(?P<p>\\S+)$'\n              key: p\n              for-each-key-of: parts\n              example: 'Ab'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>\\S+)$'\n              key: p\n              for-each-key-of: parts\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="ab"></a>Ab: a part
+
+```text
+Ab
+```
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- Ab: a part\n\n```text\n_Ab_\n```\n",
@@ -113,11 +178,34 @@ fn a_key_that_a_fence_pairs_with_is_one_key() {
 #[test]
 fn two_keys_with_one_plain_text_keep_their_anchors() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: Two keys, one plain text.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n          example: 'Ab: a part'\n      - kind: code\n        lang: text\n        example: '_Ab_'\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n              example: '_Ab_'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: Two keys, one plain text.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="ab"></a>Ab: a part
+
+<a id="_ab_"></a>
+
+```text
+_Ab_
+```
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- Ab: a part\n\n```text\n_Ab_\n```\n",
@@ -154,11 +242,34 @@ fn two_keys_with_one_plain_text_keep_their_anchors() {
 #[test]
 fn a_key_of_a_fence_that_a_heading_pairs_with_takes_the_headings_anchor() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: A fence and its headings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: nodes\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: code\n        lang: text\n        rule-id: nodes\n        example: '_Ab_'\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              unique: knowledge\n              example: '_Ab_'\n  - heading: { template: '${p}', key: p, example: 'Ab' }\n    level: 2\n    for-each-key-of: nodes\n    repeat: true\n    blocks:\n      - kind: prose\n        example: The node holds the rest.\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: A fence and its headings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: nodes\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: code\n        lang: text\n        rule-id: nodes\n        each:\n          lines:\n            - pattern: '^(?P<p>_[A-Z][a-z]+_)$'\n              key: p\n              unique: knowledge\n  - heading: { template: '${p}', key: p }\n    level: 2\n    for-each-key-of: nodes\n    repeat: true\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+```text
+_Ab_
+```
+
+## _Ab_
+
+The node holds the rest.
+",
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n```text\n_Ab_\n```\n\n## Ab\n\nThe node holds the rest.\n",
@@ -185,11 +296,32 @@ fn a_key_of_a_fence_that_a_heading_pairs_with_takes_the_headings_anchor() {
 #[test]
 fn a_key_captured_twice_around_another_is_reported_once() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n          example: 'P-1: a part'\n      - kind: code\n        lang: text\n        example: 'P-1'\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n              example: 'P-1'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="p-1"></a>P-1: a part
+
+```text
+P-1
+```
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- P-1: a part\n- P-2: another part\n\n```text\nP-1\n```\n",
@@ -223,11 +355,32 @@ fn a_key_captured_twice_around_another_is_reported_once() {
 #[test]
 fn a_key_cited_by_the_heading_of_a_later_capture_is_cited() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          key-of: parts\n          key-repeats: true\n          unique: knowledge\n          example: 'P-1: a part'\n  - heading: { template: '${p}: ${}', key: p, unique: knowledge, example: 'P-1: The part' }\n    level: 2\n    rule-id: parts\n    repeat: true\n    blocks:\n      - kind: prose\n        example: The part holds the rest.\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          key-of: parts\n          key-repeats: true\n          unique: knowledge\n  - heading: { template: '${p}: ${}', key: p, unique: knowledge }\n    level: 2\n    rule-id: parts\n    repeat: true\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- P-1: a part
+
+## <a id="p-1"></a>P-1: The part
+
+The part holds the rest.
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- P-1: a part\n- P-2: another part\n\n## P-1: The part\n\nThe part holds the rest.\n\n## P-2: The other part\n\nThe part holds the rest.\n",
@@ -263,11 +416,32 @@ fn a_key_cited_by_the_heading_of_a_later_capture_is_cited() {
 #[test]
 fn an_uncited_key_is_reported_at_the_capture_that_holds_its_anchor() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        example: 'P-1'\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n              example: 'P-1'\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n          example: 'P-1: a part'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+```text
+P-1
+```
+
+- <a id="p-1"></a>P-1: a part
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n```text\nP-1\nP-2\n```\n\n- P-1: a part\n- P-2: another part\n",
@@ -315,11 +489,32 @@ fn an_uncited_key_is_reported_at_the_capture_that_holds_its_anchor() {
 #[test]
 fn an_uncited_key_is_named_as_the_capture_that_holds_its_anchor_reads_it() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        example: 'Ab'\n        each:\n          lines:\n            - pattern: '^(?P<p>\\S+)$'\n              key: p\n              for-each-key-of: parts\n              example: 'Ab'\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n          example: 'Ab: a part'\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two spellings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>\\S+)$'\n              key: p\n              for-each-key-of: parts\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>[A-Z][a-z]+): .+$'\n          key: p\n          unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+```text
+Ab
+```
+
+- <a id="ab"></a>Ab: a part
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n```text\n_Ab_\n```\n\n- Ab: a part\n",
@@ -353,11 +548,32 @@ fn an_uncited_key_is_named_as_the_capture_that_holds_its_anchor_reads_it() {
 #[test]
 fn a_key_cited_by_the_heading_that_pairs_with_it_is_cited() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: A list and its headings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n          example: 'P-1: a part'\n  - heading: { template: '${p}: ${}', key: p, example: 'P-1: The part' }\n    level: 2\n    for-each-key-of: parts\n    repeat: true\n    blocks:\n      - kind: prose\n        example: The part holds the rest.\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: A list and its headings.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          unique: knowledge\n  - heading: { template: '${p}: ${}', key: p }\n    level: 2\n    for-each-key-of: parts\n    repeat: true\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- P-1: a part
+
+## <a id="p-1"></a>P-1: The part
+
+The part holds the rest.
+"#,
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- P-1: a part\n- P-2: another part\n\n## P-1: The part\n\nThe part holds the rest.\n\n## P-2: The other part\n\nThe part holds the rest.\n",
@@ -397,11 +613,32 @@ fn a_key_cited_by_the_heading_that_pairs_with_it_is_cited() {
 #[test]
 fn an_uncited_key_is_reported_at_the_heading_whose_slug_names_it() {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/twice.md",
-        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          key-of: parts\n          key-repeats: true\n          unique: knowledge\n          example: 'P-1: a part'\n  - heading: { template: '${p}', key: p, unique: knowledge, example: 'P-1' }\n    level: 2\n    rule-id: parts\n    repeat: true\n    blocks:\n      - kind: prose\n        example: The part holds the rest.\n````\n",
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two captures.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>P-\\d+): .+$'\n          key: p\n          key-of: parts\n          key-repeats: true\n          unique: knowledge\n  - heading: { template: '${p}', key: p, unique: knowledge }\n    level: 2\n    rule-id: parts\n    repeat: true\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- P-1: a part
+
+## P-1
+
+The part holds the rest.
+",
+        )],
     );
-    tree.write("knowledge/schemas/stories.md", STORIES_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
     tree.write(
         "knowledge/twice-a.md",
         "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- P-1: a part\n- P-2: another part\n\n## P-1\n\nThe part holds the rest.\n\n## P-2\n\nThe part holds the rest.\n",

@@ -128,18 +128,29 @@ pub fn check(knowledge: &Knowledge) -> Vec<Finding> {
 /// which this tool doesn't implement. For a version earlier than the tool's,
 /// it adds what the store's schemas need and where the changelog lists every
 /// change, because the store still holds the schemas of that version. Its
-/// words name the changes of 0.7, so the next version rewrites them.
-// sokf-implements: CLI-10_AC-6
+/// words name the changes of 0.8, so the next version rewrites them.
+// sokf-implements: CLI-10_AC-7
 fn version_message(v: &str) -> String {
     let message =
         format!("the manifest declares sokf `{v}`. This tool implements `{SOKF_VERSION}`");
-    let older = matches!((minor_version(v), minor_version(SOKF_VERSION)), (Some(old), Some(new)) if old < new);
-    if !older {
+    let (Some(old), Some(new)) = (minor_version(v), minor_version(SOKF_VERSION)) else {
+        return message;
+    };
+    if old >= new {
         return message;
     }
+    // A store more than one version behind also needs the changes of each
+    // version between, which the changelog's sections list in turn.
+    let between = if old.0 == new.0 && old.1 + 1 < new.1 {
+        format!(
+            " The store also needs the changes of each version after `{v}` and before `{SOKF_VERSION}`."
+        )
+    } else {
+        String::new()
+    };
     let anchor = SOKF_VERSION.replace('.', "");
     format!(
-        "{message}. Version {SOKF_VERSION} changes the schemas: each `max` is a map with its `when-at-limit`, and sokf supplies no line format. Fix the findings on the store's schemas, and then declare `sokf: \"{SOKF_VERSION}\"`. The changelog lists every change: https://github.com/six5536/sokf/blob/main/sokf-spec/changelog.md#{anchor}"
+        "{message}. Version {SOKF_VERSION} renames the files of `schemas/`: each schema is `<name>.schema.md`, such as `issue.schema.md` for `issue.md`, and its examples lie beside it as `<name>.<states>.example.md`. Rename the store's schemas, and then declare `sokf: \"{SOKF_VERSION}\"`.{between} The changelog lists every change: https://github.com/six5536/sokf/blob/main/sokf-spec/changelog.md#{anchor}"
     )
 }
 

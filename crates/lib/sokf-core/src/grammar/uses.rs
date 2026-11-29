@@ -78,7 +78,7 @@ pub fn fingerprint(registry: &FormatRegistry) -> Vec<(String, u64)> {
             text.push_str(example);
         }
         text.push('\n');
-        // A ban's message is part of what a finding and a scaffold say, so
+        // A ban's message is part of what a finding says, so
         // a change to it changes the format.
         for p in &format.prohibited {
             text.push_str(p.pattern.as_str());

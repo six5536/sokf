@@ -34,7 +34,6 @@ sections:
             max: { hard: 1, when-at-limit: 'Merge the captions of the diagram.' }
             each:
               pattern: '^Figure: '
-              example: 'Figure: the parts.'
           - kind: code
             lang: text
             each:
@@ -42,20 +41,39 @@ sections:
               lines:
                 - select-pattern: '->'
                   min: 1
-                  example: 'a -> b'
       - kind: prose
         optional: true
         each:
           pattern: '^Note: '
-          example: 'Note: the end.'
 ````
 ";
 
+/// The example of `FIGURE_SCHEMA`.
+const FIGURE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Figure
+id: figure-example
+title: Figure example
+---
+
+# Figure example
+
+Figure: the parts.
+
+```text
+a -> b
+```
+
+Note: the end.
+",
+)];
 fn errors(max: &str, body: &str) -> Vec<String> {
     let tree = TempTree::fixture("clean");
-    tree.write(
-        "knowledge/schemas/figure.md",
+    tree.write_schema(
+        "knowledge/schemas/figure.schema.md",
         &FIGURE_SCHEMA.replace("MAX", max),
+        FIGURE_EXAMPLES,
     );
     tree.write(
         "knowledge/figure.md",

@@ -65,7 +65,7 @@ fn init_in_another_directory_registers_it_and_prints_json() {
     );
     assert_eq!(
         fs::read_to_string(f.0.join("docs/kb/manifest.sokf.yaml")).unwrap(),
-        "sokf: \"0.7\"\nname: project-kb\nscope: test\ndescription: Knowledge for the project.\n"
+        "sokf: \"0.8\"\nname: project-kb\nscope: test\ndescription: Knowledge for the project.\n"
     );
     // `init` for a second store edits the config and reports it as `updated`.
     let (stdout, _, code) = f.run_here(&["init", "/knowledge", "--scope", "test"]);
@@ -159,7 +159,7 @@ fn init_without_scope_reads_the_owner_of_origin_in_lower_case() {
     assert_eq!(code, 0, "{stdout}{stderr}");
     assert_eq!(
         fs::read_to_string(f.0.join("knowledge/manifest.sokf.yaml")).unwrap(),
-        "sokf: \"0.7\"\nname: knowledge\nscope: ncoderz\n"
+        "sokf: \"0.8\"\nname: knowledge\nscope: ncoderz\n"
     );
 }
 
@@ -181,7 +181,7 @@ fn init_reads_the_origin_of_the_root_whatever_git_dir_names() {
     assert_eq!(code, 0, "{stdout}{stderr}");
     assert_eq!(
         fs::read_to_string(a.0.join("knowledge/manifest.sokf.yaml")).unwrap(),
-        "sokf: \"0.7\"\nname: knowledge\nscope: alpha\n"
+        "sokf: \"0.8\"\nname: knowledge\nscope: alpha\n"
     );
 }
 

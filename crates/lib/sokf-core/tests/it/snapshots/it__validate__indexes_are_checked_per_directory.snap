@@ -14,7 +14,7 @@ expression: json(&report)
       "message": "the directory has no `index.md` (SOKF_FORMAT_96)"
     },
     {
-      "path": "/knowledge/schemas/glob.md",
+      "path": "/knowledge/schemas/glob.schema.md",
       "line": 7,
       "message": "the `additional-files` glob `/knowledge/sub/index.md` matches the index `/knowledge/sub/index.md` (SOKF_SCHEMA_5)"
     },

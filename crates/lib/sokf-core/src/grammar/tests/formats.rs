@@ -166,7 +166,7 @@ fn the_requirement_formats_refuse_what_they_ban() {
 
 /// Every example in the requirement formats conforms to the entry that
 /// carries it. The reason is that sokf shows the example to the author of a
-/// failing line, and a scaffold writes it into a new document.
+/// failing line.
 #[test]
 fn every_example_of_the_requirement_formats_conforms_to_its_own_entry() {
     let r = requirements();
@@ -236,12 +236,12 @@ fn from_yaml_validates_against_the_grammar() {
         (
             "registry:\n  v:\n    example: x\n    variants:\n      a:\n        pattern: '^a$'\n        example: a\n",
             "TL_110",
-            "no `example` of its own",
+            "`example` on a format with `variants`",
         ),
         (
             "registry:\n  v:\n    pattern: '^a$'\n",
             "TL_40",
-            "a format with one shape carries an `example`",
+            "a format with one shape has no `example`",
         ),
         (
             "registry:\n  v:\n    key: id\n    template: 'a ${n}'\n    example: a b\n",

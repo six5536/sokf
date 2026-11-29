@@ -6,7 +6,7 @@ expression: json(&report)
   "errors": [
     {
       "path": "/docs/guide.md",
-      "message": "the document has 6 lines; the limit is 3; split it (schema schema-docs) (TL_21)"
+      "message": "the document has 6 lines; the limit is 3 (schema schema-docs) (TL_21)"
     },
     {
       "path": "/docs/guide.md",
@@ -147,54 +147,58 @@ expression: json(&report)
       "message": "`CLI-1_AC-9 [bogus]: WHEN this THEN that` matches none of the forms `ubiquitous`, `event`, `state`, `unwanted`, `optional`, `complex-event`, `complex-unwanted`: each fails at column 13; an item of this kind reads ``PLUMB-4_AC-1 [ubiquitous]: the plumber SHALL queue a message on an open port within 1 ms of the write to `send`.`` or ``PLUMB-1_AC-1 [event]: WHEN a program writes a message to `/mnt/plumb/send`, the plumber SHALL deliver the message to the port that the first matching rule set names.`` or `PLUMB-2_AC-2 [state]: WHILE a program's queue for the port is empty, the plumber SHALL delay its reply to the program's read until a message arrives.` or ``PLUMB-1_AC-2 [unwanted]: IF no rule set matches and the message names no port, THEN the plumber SHALL fail the write with the error `no matching plumb rule`.`` or ``PLUMB-1_AC-4 [optional]: WHERE the message has a `click` attribute, the plumber SHALL replace the data with the text that the matching rule set's patterns match around the click position.`` or ``PLUMB-1_AC-3 [complex]: WHILE no program has the destination port open, WHEN a message for that port arrives, the plumber SHALL start the program that the rule set's `plumb client` action names.`` or ``PLUMB-3_AC-4 [complex]: WHILE a program has `/mnt/plumb/rules` open for writing, IF a second program opens it for writing, THEN the plumber SHALL fail the open with the error `file already open`.`` (schema schema-requirement, section \"Acceptance Criteria\" block 1) (TL_74)"
     },
     {
-      "path": "/knowledge/schemas/anchored.md",
+      "path": "/knowledge/schemas/anchored.schema.md",
       "line": 9,
       "message": "schema: YAML anchor at line 9: anchors are not read (SOKF_SCHEMA_2)"
     },
     {
-      "path": "/knowledge/schemas/faulty.md",
-      "line": 24,
-      "message": "the example `A draft of the one section.` is refused: `draft` is refused: The prose contains no draft. (schema schema-faulty, section \"Only\" block 1) (TL_64)"
+      "path": "/knowledge/schemas/faulty.a.example.md",
+      "line": 10,
+      "message": "`draft` is refused: The prose contains no draft. A paragraph of this kind reads `The one section.` (schema schema-faulty, section \"Only\" block 1) (TL_75)"
     },
     {
-      "path": "/knowledge/schemas/globs.md",
+      "path": "/knowledge/schemas/globs.schema.md",
       "line": 7,
       "message": "the `additional-files` glob `/knowledge/decisions/*.md` matches the document `/knowledge/decisions/decision-single-binary.md` (SOKF_SCHEMA_5)"
     },
     {
-      "path": "/knowledge/schemas/globs.md",
+      "path": "/knowledge/schemas/globs.schema.md",
       "line": 7,
       "message": "the `additional-files` glob `/knowledge/decisions/*.md` matches the index `/knowledge/decisions/index.md` (SOKF_SCHEMA_5)"
     },
     {
-      "path": "/knowledge/schemas/globs.md",
+      "path": "/knowledge/schemas/globs.schema.md",
       "line": 9,
       "message": "the schema declares both a `type` const and `additional-files`. Declare only one of them (SOKF_SCHEMA_3)"
     },
     {
-      "path": "/knowledge/schemas/globs.md",
+      "path": "/knowledge/schemas/globs.schema.md",
       "line": 15,
       "message": "the schema declares `lifecycle` together with `additional-files`. Declare only one of them (SOKF_SCHEMA_4)"
     },
     {
-      "path": "/knowledge/schemas/overview.md",
-      "line": 7,
-      "message": "/knowledge/schemas/twice.md also claims type `Overview`. A type has one schema (SOKF_SCHEMA_13)"
+      "path": "/knowledge/schemas/index.md",
+      "message": "the index is stale: it differs from the generated content (SOKF_FORMAT_97)"
     },
     {
-      "path": "/knowledge/schemas/refused.md",
+      "path": "/knowledge/schemas/overview.schema.md",
+      "line": 7,
+      "message": "/knowledge/schemas/twice.schema.md also claims type `Overview`. A type has one schema (SOKF_SCHEMA_13)"
+    },
+    {
+      "path": "/knowledge/schemas/refused.schema.md",
       "line": 10,
       "message": "`root` is not a valid repository path: it must start with / and have no empty, `.`, or `..` segment (SOKF_SCHEMA_27)"
     },
     {
-      "path": "/knowledge/schemas/refused.md",
+      "path": "/knowledge/schemas/refused.schema.md",
       "line": 17,
       "message": "template `Refused-${:seq}` admits a non-slug: `Refused-x` is not a slug (TL_122)"
     },
     {
-      "path": "/knowledge/schemas/twice.md",
+      "path": "/knowledge/schemas/twice.schema.md",
       "line": 7,
-      "message": "/knowledge/schemas/overview.md also claims type `Overview`. A type has one schema (SOKF_SCHEMA_13)"
+      "message": "/knowledge/schemas/overview.schema.md also claims type `Overview`. A type has one schema (SOKF_SCHEMA_13)"
     },
     {
       "path": "/knowledge/shapes.md",
@@ -376,7 +380,7 @@ expression: json(&report)
   ],
   "fixes": [],
   "summary": {
-    "errors": 72,
+    "errors": 73,
     "warnings": 2,
     "fixes": 0
   }

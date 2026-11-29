@@ -64,7 +64,7 @@ fn validate_warns_at_each_file_that_the_packs_left() {
     let f = project();
     f.write(".sokf/packs.lock", "lock-version = 4\n");
     f.write(
-        ".sokf/packs/@acme/tool/base/knowledge/schemas/issue.md",
+        ".sokf/packs/@acme/tool/base/knowledge/schemas/issue.schema.md",
         "# Issue\n",
     );
     let (out, err, code) = f.run(&["validate"]);

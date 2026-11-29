@@ -14,7 +14,7 @@ use std::{fs, os::unix::fs::PermissionsExt as _};
 use sokf_core::{CacheMode, Report, report_text};
 
 use crate::common::{
-    TempTree,
+    TempTree, age,
     incremental::{run, set},
 };
 
@@ -50,6 +50,10 @@ fn tree(configured: bool) -> TempTree {
             "[format]\ncommand = [\"./fmt.sh\", \"{files}\"]\n",
         );
     }
+    // The store keeps an example by its stat alone, so an example as new as
+    // the copy would count as changed in each run within the racy margin,
+    // and draw its schema and every document of its type into the run.
+    age(tree.dir(), 10);
     let report = tree.validate(true, CacheMode::On);
     assert!(report.errors.is_empty(), "{:?}", report.errors);
     tree

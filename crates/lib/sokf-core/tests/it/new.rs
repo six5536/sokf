@@ -4,10 +4,12 @@
 
 use std::path::PathBuf;
 
-use common::{TempTree, examples, json, new_options, not_missing};
+use common::{TempTree, json, new_options, not_missing};
 use sokf_core::{CacheMode, NewResult, new};
 
 use crate::common;
+
+mod examples;
 
 fn states(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
     pairs
@@ -52,8 +54,8 @@ fn json_result(r: &NewResult) -> String {
 fn each_state_combination_is_seeded_gated_filled_and_placed() {
     let tree = TempTree::fixture("new");
     // An open bug keeps its Reproduction section, as a heading alone: the
-    // skeleton holds no example and no guidance, and the guide holds the
-    // example of each part.
+    // skeleton holds no example and no guidance. The result names the
+    // example of the states beside the fixture's schema.
     let r = issue(&tree, "retry-logic", &[]).unwrap();
     assert_eq!(r.id, "issue-002-retry-logic");
     assert_eq!(
@@ -64,12 +66,11 @@ fn each_state_combination_is_seeded_gated_filled_and_placed() {
         r.document,
         "---\ntype: Issue\nid: issue-002-retry-logic\ntitle: Retry logic\nstate: open\nkind: bug\n---\n\n# Retry logic\n\n## Reproduction\n"
     );
-    let all = examples(&r).join("\n");
-    assert!(
-        all.contains("The index writer drops the entry of a moved file.")
-            && all.contains("1. Move a document with `--fix`."),
-        "{all}"
+    assert_eq!(
+        r.example.as_ref().map(sokf_core::RepoPath::as_str),
+        Some("/knowledge/schemas/issue.open-bug.example.md")
     );
+    assert_eq!(r.missing_example, None);
     assert!(!r.created);
     // An open feature drops its Reproduction section.
     let r = issue(&tree, "dark-mode", &[("kind", "feature")]).unwrap();
@@ -95,12 +96,9 @@ fn each_state_combination_is_seeded_gated_filled_and_placed() {
         r.document,
         "---\ntype: Issue\nid: issue-002-done\ntitle: Done\nstate: closed\nkind: feature\n---\n\n# Done\n\n## Conclusion\n"
     );
-    assert!(
-        examples(&r)
-            .iter()
-            .any(|e| e == "The move now rewrites both indexes it touches."),
-        "{:?}",
-        examples(&r)
+    assert_eq!(
+        r.example.as_ref().map(sokf_core::RepoPath::as_str),
+        Some("/knowledge/schemas/issue.closed-feature.example.md")
     );
 }
 
@@ -300,28 +298,29 @@ fn a_type_with_no_template_takes_an_id_and_a_dir() {
 // sokf-tests: CLI-6_AC-27
 // sokf-tests: CLI-6_AC-30
 // sokf-tests: CLI-6_AC-41
+// sokf-tests: CLI-6_AC-132
 #[test]
 fn a_schema_is_created_from_the_grammar_template() {
     let tree = TempTree::fixture("new");
     let mut o = new_options(tree.dir(), "Schema");
     o.id = Some("schema-task".into());
     let r = new(&tree.root(), &o).unwrap();
-    assert_eq!(r.path.as_str(), "/knowledge/schemas/schema-task.md");
+    assert_eq!(r.path.as_str(), "/knowledge/schemas/task.schema.md");
     assert!(
         r.document
             .starts_with("---\ntype: Schema\nid: schema-task\ntitle: Schema task\n"),
         "{}",
         r.document
     );
-    // The skeleton of a schema holds its frontmatter alone, and the guide
-    // gives the fence of the schema as the example of the preamble.
+    // The skeleton of a schema holds its frontmatter alone. A schema names no
+    // example, and sokf's own text on writing a schema takes its place.
     assert!(!r.document.contains("```"), "{}", r.document);
-    let preamble = r.guide.as_ref().and_then(|g| g.preamble.as_ref());
+    assert_eq!((&r.example, &r.missing_example), (&None, &None));
     assert!(
-        preamble
-            .and_then(|p| p.example.as_deref())
-            .is_some_and(|e| e.starts_with("````yaml\n")),
-        "{preamble:?}"
+        r.schema_guidance
+            .is_some_and(|t| t.contains("`sokf info grammar`")),
+        "{:?}",
+        r.schema_guidance
     );
     // With two roots, the author must give the schemas directory with `--dir`.
     tree.add_other_store();
@@ -335,7 +334,7 @@ fn a_schema_is_created_from_the_grammar_template() {
     let mut with = o.clone();
     with.dir = Some(PathBuf::from("other/schemas"));
     let r = new(&tree.root(), &with).unwrap();
-    assert_eq!(r.path.as_str(), "/other/schemas/schema-task.md");
+    assert_eq!(r.path.as_str(), "/other/schemas/task.schema.md");
     with.dir = Some(PathBuf::from("other"));
     let e = err(new(&tree.root(), &with));
     assert!(e.contains("isn't the `schemas/` directory"), "{e}");
@@ -417,25 +416,36 @@ fn a_sidecar_is_created_beside_its_asset() {
 
 // sokf-tests: CLI-6_AC-12
 // sokf-tests: CLI-6_AC-13
-// sokf-tests: CLI-6_AC-130
+// sokf-tests: CLI-6_AC-135
 // sokf-tests: CLI-6_AC-50
 #[test]
 fn the_json_object_and_the_id_alone() {
     let tree = TempTree::fixture("new");
+    let keys = |r: &NewResult| -> Vec<String> {
+        let value: serde_json::Value = serde_json::from_str(&json_result(r)).unwrap();
+        value.as_object().unwrap().keys().cloned().collect()
+    };
+    // Without the example of an open bug beside the schema, the object holds
+    // no `example`.
+    std::fs::remove_file(
+        tree.dir()
+            .join("knowledge/schemas/issue.open-bug.example.md"),
+    )
+    .unwrap();
     let r = issue(&tree, "x", &[]).unwrap();
+    assert_eq!(keys(&r), ["id", "path", "document"]);
+    tree.write(
+        "knowledge/schemas/issue.open-bug.example.md",
+        "---\ntype: Issue\nid: issue-009-y\ntitle: Y\nstate: open\nkind: bug\n---\n\n# Y\n\nThe index writer drops the entry of a moved file.\n\n## Reproduction\n\n1. Move a document with `--fix`.\n",
+    );
+    let r = issue(&tree, "x", &[]).unwrap();
+    assert_eq!(keys(&r), ["id", "path", "document", "example"]);
     let value: serde_json::Value = serde_json::from_str(&json_result(&r)).unwrap();
-    let keys: Vec<&str> = value
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    assert_eq!(keys, ["id", "path", "document", "guide"]);
     assert_eq!(value["path"], "/knowledge/issues/open/bug/issue-002-x.md");
-    // The object holds the guide of the new document, as `sokf guide --json`
-    // gives it for the document.
-    assert_eq!(value["guide"]["path"], value["path"]);
-    assert_eq!(value["guide"]["id"], "issue-002-x");
+    assert_eq!(
+        value["example"],
+        "/knowledge/schemas/issue.open-bug.example.md"
+    );
     let mut o = new_options(tree.dir(), "Issue");
     o.slug = Some("x".into());
     o.id_only = true;
@@ -454,11 +464,15 @@ fn the_json_object_and_the_id_alone() {
 #[test]
 fn the_default_slug_comes_from_the_assets_filename() {
     let tree = TempTree::fixture("new");
-    let schema = tree.read("knowledge/schemas/image.md").replace(
-        "  resource:\n",
-        "  id:\n    template: \"img-${:slug}\"\n  resource:\n",
+    let schema = tree.read("knowledge/schemas/image.schema.md").replace(
+        "  resource: {}\n",
+        "  id:\n    template: \"img-${:slug}\"\n  resource: {}\n",
     );
-    tree.write("knowledge/schemas/image.md", &schema);
+    tree.write_schema(
+        "knowledge/schemas/image.schema.md",
+        &schema,
+        examples::SLUGGED_IMAGE,
+    );
     tree.write("knowledge/media/draft/Wild Flowers 2.png", "");
     let mut o = new_options(tree.dir(), "Image");
     o.for_asset = Some(PathBuf::from("knowledge/media/draft/Wild Flowers 2.png"));
@@ -486,13 +500,14 @@ fn the_default_slug_comes_from_the_assets_filename() {
 #[test]
 fn a_bound_paragraph_follows_the_filled_title() {
     let tree = TempTree::fixture("new");
-    let schema = tree.read("knowledge/schemas/note.md");
-    tree.write(
-        "knowledge/schemas/note.md",
+    let schema = tree.read("knowledge/schemas/note.schema.md");
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
         &schema.replace(
-            "        max: { hard: 3, when-at-limit: \"Start another note for the rest.\" }\n        example: Milk, bread, and the good coffee.\n",
+            "        max: { hard: 3, when-at-limit: \"Start another note for the rest.\" }\n",
             "        max: { hard: 3, when-at-limit: \"Start another note for the rest.\" }\n        each: { text: { from: title } }\n",
         ),
+        examples::TITLED_NOTE,
     );
     let mut o = new_options(tree.dir(), "Note");
     o.id = Some("note-retry".into());
@@ -505,10 +520,11 @@ fn a_bound_paragraph_follows_the_filled_title() {
 #[test]
 fn a_lifecycle_key_in_the_id_template_is_filled_and_checked() {
     let tree = TempTree::fixture("new");
-    let schema = tree.read("knowledge/schemas/issue.md");
-    tree.write(
-        "knowledge/schemas/issue.md",
+    let schema = tree.read("knowledge/schemas/issue.schema.md");
+    tree.write_schema(
+        "knowledge/schemas/issue.schema.md",
         &schema.replace("issue-${:seq}-${:slug}", "issue-${:seq}-${kind}-${:slug}"),
+        examples::KIND_ISSUE,
     );
     // The existing issues take the new template too: `issue-<n>-<kind>-<slug>`.
     for (rel, text) in tree.files() {
@@ -556,16 +572,19 @@ fn a_lifecycle_key_in_the_id_template_is_filled_and_checked() {
 
 /// `BOUND_SCHEMA` binds the paragraph of its title section to the title, and
 /// requires one `part-of` link.
-const BOUND_SCHEMA: &str = "---\ntype: Schema\nid: schema-boundp\ntitle: Bound Schema\ndescription: A paragraph bound to the title, and a required link.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Boundp\n  id:\n    template: \"boundp-${:slug}\"\nlinks:\n  - rel: part-of\n    guidance: The note that this one belongs to.\n  - rel: relates-to\n    min: 0\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        each:\n          text: { from: title }\n````\n";
+const BOUND_SCHEMA: &str = "---\ntype: Schema\nid: schema-boundp\ntitle: Bound Schema\ndescription: A paragraph bound to the title, and a required link.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Boundp\n  id:\n    template: \"boundp-${:slug}\"\nlinks:\n  - rel: part-of\n  - rel: relates-to\n    min: 0\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: prose\n        each:\n          text: { from: title }\n````\n";
 
 // A skeleton writes `links` empty where a rule requires a link, and writes no
-// entry, so the check reports the link as missing, and the guide gives the
-// example entry of each rule.
+// entry, so the check reports the link as missing.
 // sokf-tests: CLI-6_AC-128
 #[test]
 fn a_required_link_leaves_links_empty() {
     let tree = TempTree::fixture("new");
-    tree.write("knowledge/schemas/boundp.md", BOUND_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/boundp.schema.md",
+        BOUND_SCHEMA,
+        examples::BOUND,
+    );
     let mut o = new_options(tree.dir(), "Boundp");
     o.slug = Some("milk".into());
     o.title = Some("Milk".into());
@@ -574,11 +593,6 @@ fn a_required_link_leaves_links_empty() {
     assert_eq!(
         r.document,
         "---\ntype: Boundp\nid: boundp-milk\ntitle: Milk\nlinks:\n---\n\n# Milk\n\nMilk\n"
-    );
-    let guide = r.guide.as_ref().unwrap();
-    assert_eq!(
-        guide.links[0].example,
-        "links:\n  - rel: part-of\n    to: target-id"
     );
     let report = tree.validate(true, CacheMode::Off);
     let own: Vec<&str> = report
@@ -589,12 +603,10 @@ fn a_required_link_leaves_links_empty() {
         .collect();
     assert_eq!(own, ["SOKF_SCHEMA_33"], "{}", json(&report));
     // Without a required link, the skeleton holds no `links` at all.
-    tree.write(
-        "knowledge/schemas/boundp.md",
-        &BOUND_SCHEMA.replace(
-            "  - rel: part-of\n    guidance: The note that this one belongs to.\n",
-            "",
-        ),
+    tree.write_schema(
+        "knowledge/schemas/boundp.schema.md",
+        &BOUND_SCHEMA.replace("  - rel: part-of\n", ""),
+        examples::UNLINKED,
     );
     o.slug = Some("bread".into());
     o.write = false;
@@ -602,24 +614,30 @@ fn a_required_link_leaves_links_empty() {
     assert!(!r.document.contains("links:"), "{}", r.document);
 }
 
-// A title that the paragraph bound to it can't hold leaves no document of
-// the schema that passes, so `sokf new` refuses it, names the rule, and
-// writes nothing.
+// A title that the paragraph bound to it can't hold leaves no skeleton of
+// the schema, so `sokf new` refuses it, names the rule at its line in the
+// schema, and writes nothing.
 // sokf-tests: CLI-6_AC-131
 #[test]
 fn a_title_that_no_bound_unit_holds_is_refused() {
     let tree = TempTree::fixture("new");
-    tree.write("knowledge/schemas/boundp.md", BOUND_SCHEMA);
+    tree.write_schema(
+        "knowledge/schemas/boundp.schema.md",
+        BOUND_SCHEMA,
+        examples::BOUND,
+    );
     let before = tree.files();
     let mut o = new_options(tree.dir(), "Boundp");
     o.slug = Some("milk".into());
     o.title = Some("<div>".into());
     o.write = true;
     let e = err(new(&tree.root(), &o));
+    // Line 25 of `BOUND_SCHEMA` binds the paragraph to the title.
     assert!(
-        e.starts_with("new: the new document fails the schema of `Boundp`")
-            && e.contains("/knowledge/schemas/boundp.md:")
-            && e.contains("`<div>`"),
+        e.starts_with(
+            "new: the schema of `Boundp` derives no skeleton:\n  /knowledge/schemas/boundp.schema.md:25: "
+        ) && e.contains("`<div>`")
+            && e.lines().count() == 2,
         "{e}"
     );
     assert_eq!(tree.files(), before);
@@ -671,11 +689,15 @@ fn a_new_schema_lacks_its_description_and_its_fence_once() {
 #[test]
 fn a_heading_bound_to_the_resource_takes_the_assets_path() {
     let tree = TempTree::fixture("new");
-    let schema = tree.read("knowledge/schemas/image.md").replace(
-        "preamble:\n  guidance: One line under the picture.\n  blocks:\n",
+    let schema = tree.read("knowledge/schemas/image.schema.md").replace(
+        "preamble:\n  blocks:\n",
         "sections:\n  - heading: { from: resource }\n    level: 1\n    blocks:\n",
     );
-    tree.write("knowledge/schemas/image.md", &schema);
+    tree.write_schema(
+        "knowledge/schemas/image.schema.md",
+        &schema,
+        examples::HEADED_IMAGE,
+    );
     let mut o = new_options(tree.dir(), "Image");
     o.id = Some("flowers".into());
     o.for_asset = Some(PathBuf::from("knowledge/media/draft/flowers.png"));

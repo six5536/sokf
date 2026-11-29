@@ -52,7 +52,7 @@ sokf validate --fix               # regenerate blocks and indexes, move each doc
 sokf validate --json              # print one JSON object on stdout; --query EXPR selects parts of it
 sokf graph [START...]             # print the knowledge as a tree from any start point, as text, JSON (--json), or Mermaid (--mermaid)
 sokf locate ID...                 # print the absolute path of each document
-sokf guide ID...                  # print the guidance of each document's schema for its parts, at the document's states
+sokf guide ID...                  # print the guidance of each document's schema, and the example to follow at the document's states
 sokf info grammar                 # describe the schema language that the validator uses
 sokf info formats --schema ID     # list the line formats that a schema can match; --json prints them as one JSON object
 sokf new TYPE --slug SLUG --write # create a document from its schema's template

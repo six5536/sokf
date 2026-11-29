@@ -1,4 +1,4 @@
-sokf: "0.7"
+sokf: "0.8"
 name: guide-fixture
 scope: test
 description: A store for sokf guide.

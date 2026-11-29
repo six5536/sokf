@@ -94,7 +94,9 @@ impl Report {
     }
 
     /// `filter` returns a report of the findings in `scope`. It keeps every
-    /// fix, whatever its path.
+    /// fix, whatever its path. A finding at an example belongs to the check
+    /// of its schema, so a scope that holds the schema holds the example's
+    /// findings too.
     // sokf-implements: CLI-4_AC-2
     #[must_use]
     pub fn filter(&self, scope: &Scope) -> Report {
@@ -102,7 +104,12 @@ impl Report {
             list.iter()
                 // The warning that the formatter failed explains the stale
                 // blocks of any scope, so every run reports it.
-                .filter(|f| scope.contains(&f.path) || f.criterion == crate::compare::WARNING)
+                .filter(|f| {
+                    scope.contains(&f.path)
+                        || f.criterion == crate::compare::WARNING
+                        || crate::walk::schema_of_example(&f.path)
+                            .is_some_and(|s| scope.contains(&s))
+                })
                 .cloned()
                 .collect()
         };

@@ -73,9 +73,22 @@ fn a_schema_view_merges_the_formats_of_the_schema_on_top() {
         ".sokf/formats.yaml",
         "types:\n  criterion-id: '[A-Z]{1,10}-\\d+_AC-\\d+'\nregistry:\n  requirement-ears:\n    key: id\n    template: '${id:criterion-id} ${}'\n    example: CLI-1_AC-1 x\n",
     );
-    f.write(
-        "knowledge/schemas/note.md",
-        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nformats:\n  word:\n    pattern: '^w$'\n    example: w\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n        example: Milk, bread, and the good coffee.\n````\n",
+    f.write_schema(
+        "knowledge/schemas/note.schema.md",
+        "---\ntype: Schema\nid: schema-note\n---\n\n````yaml\nline-limit: 0\nformats:\n  word:\n    pattern: '^w$'\n    example: w\nfrontmatter:\n  type:\n    const: Note\nsections:\n  - heading: Note\n    level: 1\n    blocks:\n      - kind: prose\n````\n",
+        &[(
+            "",
+            r"---
+type: Note
+id: note-example
+title: Note example
+---
+
+# Note
+
+Milk, bread, and the good coffee.
+",
+        )],
     );
     let (stdout, stderr, code) = f.run(&["info", "formats", "--schema", "schema-note"]);
     assert_eq!(code, 0, "{stderr}");

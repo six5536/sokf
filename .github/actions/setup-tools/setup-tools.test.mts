@@ -100,11 +100,11 @@ test(
   () => {
     const every = stepEnv("");
     assert.ok(!every.some((line) => line.startsWith("MISE_ENABLE_TOOLS=")), every.join("\n"));
-    assert.ok(every.includes("MISE_DISABLE_TOOLS=npm:@anthropic-ai/claude-code"));
+    assert.ok(every.includes("MISE_DISABLE_TOOLS=claude"));
     assert.ok(stepEnv("node *").includes("MISE_ENABLE_TOOLS=node,*"));
     assert.ok(
       stepEnv("node", { MISE_DISABLE_TOOLS: "python" }).includes(
-        "MISE_DISABLE_TOOLS=python,npm:@anthropic-ai/claude-code",
+        "MISE_DISABLE_TOOLS=python,claude",
       ),
     );
   },

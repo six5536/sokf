@@ -10,7 +10,7 @@ expression: json(&fixed)
     },
     {
       "path": "/README.md",
-      "message": "the schema /knowledge/schemas/readme.md breaks the grammar, so sokf doesn't check the file (SOKF_VALIDATION_41)"
+      "message": "the schema /knowledge/schemas/readme.schema.md breaks the grammar, so sokf doesn't check the file (SOKF_VALIDATION_41)"
     },
     {
       "path": "/README.md",
@@ -24,7 +24,7 @@ expression: json(&fixed)
     {
       "path": "/knowledge/a.md",
       "line": 2,
-      "message": "the schema of `Note` (/knowledge/schemas/note.md) breaks the grammar, so sokf doesn't check the document (SOKF_VALIDATION_41)"
+      "message": "the schema of `Note` (/knowledge/schemas/note.schema.md) breaks the grammar, so sokf doesn't check the document (SOKF_VALIDATION_41)"
     },
     {
       "path": "/knowledge/a.md",
@@ -47,12 +47,12 @@ expression: json(&fixed)
       "message": "the anchor `#t-1-an-anchor-longer-than-the-code-after-it` names no key: no schema governs the document, so it has none (SOKF_FORMAT_83)"
     },
     {
-      "path": "/knowledge/schemas/note.md",
+      "path": "/knowledge/schemas/note.schema.md",
       "line": 10,
       "message": "unknown key `bogus` in `schema` (TL_12)"
     },
     {
-      "path": "/knowledge/schemas/readme.md",
+      "path": "/knowledge/schemas/readme.schema.md",
       "line": 10,
       "message": "unknown key `bogus` in `schema` (TL_12)"
     }

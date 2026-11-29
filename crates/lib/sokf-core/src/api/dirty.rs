@@ -133,6 +133,7 @@ pub(super) fn changed_queries(
     for path in cache.removed() {
         touch(dirs, &path);
         file_queries(&mut q, &path, true);
+        example_query(&mut q, model, &path);
         if let Some(old) = cache.old_row(&path) {
             doc_and_type(
                 &mut q,
@@ -165,6 +166,7 @@ pub(super) fn changed_queries(
             touch(dirs, path);
         }
         file_queries(&mut q, path, cache.is_new(path));
+        example_query(&mut q, model, path);
     }
     // When the stat of a candidate file, such as an included source or an
     // asset, is new or has changed, what its readers took from it has
@@ -173,6 +175,7 @@ pub(super) fn changed_queries(
     // sokf-implements: CACHE-1_AC-43
     for (path, new) in cache.pending_candidates() {
         file_queries(&mut q, &path, new);
+        example_query(&mut q, model, &path);
     }
     let rows = asset_rows(model);
     for path in cache.assets_changed(&rows) {
@@ -259,6 +262,38 @@ fn file_queries(q: &mut BTreeSet<String>, path: &RepoPath, exists: bool) {
     if exists {
         q.insert(Query::Exists(path.clone()).key());
     }
+}
+
+/// `example_query` adds to `q` the query of the examples of the schema that
+/// `path` pairs with, when `path` is an example by its name and its place,
+/// so that a change to an example, or one that appears or goes, makes the
+/// check of its schema dirty (CACHE-1_AC-101). The name decides, so it also
+/// answers for an example that the walk no longer lists. It adds the query
+/// of the schema itself too, because a finding on a document of the type
+/// quotes the lines of the schema's examples, so that the checks of those
+/// documents run again (CACHE-1_AC-102).
+// sokf-implements: CACHE-1_AC-101
+// sokf-implements: CACHE-1_AC-102
+fn example_query(q: &mut BTreeSet<String>, model: &Model, path: &RepoPath) {
+    if !crate::walk::is_example(path, &model.tree.roots) {
+        return;
+    }
+    let Some(schema) = crate::walk::schema_of_example(path) else {
+        return;
+    };
+    if let Some(k) = model.knowledge_of(&schema)
+        && let Some(index) = model.knowledges[k]
+            .schemas
+            .iter()
+            .position(|s| s.doc.path == schema)
+    {
+        let r = crate::model::SchemaRef {
+            knowledge: k,
+            index,
+        };
+        q.insert(model.schema_query(r).key());
+    }
+    q.insert(Query::Examples(schema).key());
 }
 
 /// `doc_and_type` adds to `q` the queries that the id and the type of a

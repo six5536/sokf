@@ -1,12 +1,11 @@
 //! These tests check the `max` of a `links` rule, a limit with its
 //! `when-at-limit` (EXT-8): the grammar's findings on a `max` that isn't such
-//! a limit, the check of a hard limit and of a soft one, and the guidance
-//! line that the scaffold writes before the rule's entries.
+//! a limit, and the check of a hard limit and of a soft one.
 
 use std::fmt::Write;
 
-use common::{TempTree, new_options};
-use sokf_core::{CacheMode, new};
+use common::TempTree;
+use sokf_core::CacheMode;
 
 use crate::common;
 
@@ -33,17 +32,31 @@ links:
     to-type: Note
     min: 0
     max: {max}
-    guidance: A relates-to link points to a note on the same subject.
 sections:
   - heading: {{ from: title }}
     level: 1
     blocks:
       - kind: prose
-        example: The kettle needs descaling.
 ````
 "
     )
 }
+
+/// `NOTE_EXAMPLES` holds the example of the schema of notes, which relates
+/// to no note, so that it passes the schema whatever its `max`.
+const NOTE_EXAMPLES: crate::common::Examples = &[(
+    "",
+    r"---
+type: Note
+id: note-example
+title: Example
+---
+
+# Example
+
+The kettle needs descaling.
+",
+)];
 
 /// `note` returns a note with the id `note-<slug>` that relates to each note
 /// of `to`, in its frontmatter and in its body.
@@ -72,9 +85,13 @@ fn tree(max: &str) -> TempTree {
     let tree = TempTree::empty("link-limits");
     tree.write(
         "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: link-limits\nscope: test\n",
+        "sokf: \"0.8\"\nname: link-limits\nscope: test\n",
     );
-    tree.write("knowledge/schemas/note.md", &schema(max));
+    tree.write_schema(
+        "knowledge/schemas/note.schema.md",
+        &schema(max),
+        NOTE_EXAMPLES,
+    );
     tree.write(
         "knowledge/note-kettle.md",
         &note("kettle", &["vinegar", "descaler", "filter"]),
@@ -120,17 +137,17 @@ fn a_max_that_is_no_limit_with_its_text_breaks_the_grammar() {
         ),
         (
             "{ hard: 2, when-at-limit: ' ' }",
-            "`when-at-limit` of `max` is empty: it holds the text that tells the writer what to do at the limit (TL_138)",
+            "`when-at-limit` of `max` is empty (TL_138)",
         ),
     ] {
         let tree = tree(max);
         let on_schema: Vec<String> = errors(&tree, CacheMode::Off)
             .into_iter()
-            .filter(|e| e.starts_with("/knowledge/schemas/note.md"))
+            .filter(|e| e.starts_with("/knowledge/schemas/note.schema.md"))
             .collect();
         assert_eq!(
             on_schema,
-            [format!("/knowledge/schemas/note.md:19: {finding}")],
+            [format!("/knowledge/schemas/note.schema.md:19: {finding}")],
             "{max}"
         );
     }
@@ -146,9 +163,10 @@ fn a_min_above_the_max_breaks_the_schema() {
         let max = max.as_str();
         let tree = tree(max);
         let schema = schema(max).replace("    min: 0\n", &format!("    min: {min}\n"));
-        tree.write("knowledge/schemas/note.md", &schema);
-        let finding =
-            format!("/knowledge/schemas/note.md:16: `min` {min} is above `max` {count} (TL_98)");
+        tree.write("knowledge/schemas/note.schema.md", &schema);
+        let finding = format!(
+            "/knowledge/schemas/note.schema.md:16: `min` {min} is above `max` {count} (TL_98)"
+        );
         let found = errors(&tree, CacheMode::Off);
         assert!(found.contains(&finding), "{max}: {found:?}");
     }
@@ -186,68 +204,4 @@ fn a_soft_limit_bounds_no_links() {
     for mode in [CacheMode::Off, CacheMode::On] {
         assert_eq!(errors(&tree, mode), Vec::<String>::new(), "{mode:?}");
     }
-}
-
-// The guide of a new document gives the words of the guidance line before
-// the rule's entries in the scaffold: the rule's guidance, then sokf's words
-// for the limit, which name the `rel`, and its text. A rule without guidance
-// has the limit alone, and a rule that a hard limit of 0 bans is left out. A
-// store in a language that sokf has no words for gets the limit in the
-// syntax of the schema.
-// sokf-tests: EXT-8_AC-5
-// sokf-tests: EXT-8_AC-6
-// sokf-tests: CLI-6_AC-120
-// sokf-tests: CLI-6_AC-122
-#[test]
-fn the_scaffold_writes_the_limit_after_the_rules_guidance() {
-    let tree = tree("{ hard: 2, when-at-limit: 'Split the note by subject.' }");
-    let mut o = new_options(tree.dir(), "Note");
-    o.slug = Some("milk".into());
-    let line = |tree: &TempTree| {
-        let guide = new(&tree.root(), &o).unwrap().guide.unwrap();
-        guide.links[0].text.clone().unwrap()
-    };
-    assert_eq!(
-        line(&tree),
-        "A relates-to link points to a note on the same subject. At most 2 `relates-to` links. Never leave out or merge content to stay within the count. When at the limit: Split the note by subject."
-    );
-    let unguided = |max: &str| {
-        schema(max).replace(
-            "    guidance: A relates-to link points to a note on the same subject.\n",
-            "",
-        )
-    };
-    tree.write(
-        "knowledge/schemas/note.md",
-        &unguided("{ soft: 1, when-at-limit: 'Split the note by subject.' }"),
-    );
-    assert_eq!(
-        line(&tree),
-        "Usually up to 1 `relates-to` link. Never leave out or merge content to stay within the count. When at the limit: Split the note by subject."
-    );
-    // A ban leaves the rule out, so the schema's own scaffold passes it.
-    tree.write(
-        "knowledge/schemas/note.md",
-        &schema("{ hard: 0, when-at-limit: 'Name the other notes in the text.' }"),
-    );
-    let made = new(&tree.root(), &o).unwrap();
-    assert!(!made.document.contains("links:"), "{}", made.document);
-    assert_eq!(made.guide.unwrap().links.len(), 0);
-    let on_schema: Vec<String> = errors(&tree, CacheMode::Off)
-        .into_iter()
-        .filter(|e| e.starts_with("/knowledge/schemas/"))
-        .collect();
-    assert_eq!(on_schema, Vec::<String>::new());
-    tree.write(
-        "knowledge/schemas/note.md",
-        &unguided("{ hard: 2, when-at-limit: 'Split the note by subject.' }"),
-    );
-    tree.write(
-        "knowledge/manifest.sokf.yaml",
-        "sokf: \"0.7\"\nname: link-limits\nscope: test\nprimary-language: de\n",
-    );
-    assert_eq!(
-        line(&tree),
-        "`hard: 2`, `when-at-limit`: Split the note by subject."
-    );
 }

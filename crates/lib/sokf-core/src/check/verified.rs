@@ -24,7 +24,7 @@ use crate::{
 /// after a commit or a change to the asset.
 // sokf-implements: CLI-4_AC-92
 pub fn check(doc: &Document, ctx: &Ctx<'_>) -> Vec<Finding> {
-    if ctx.scaffold {
+    if ctx.example {
         return Vec::new();
     }
     let entries: Vec<(&VerifiedEntry, i64)> = doc

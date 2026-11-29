@@ -14,14 +14,14 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-anchored]: /knowledge/schemas/anchored.md
-[sokf:schema-decision]: /knowledge/schemas/decision.md
-[sokf:schema-docs]: /knowledge/schemas/docs.md
-[sokf:schema-faulty]: /knowledge/schemas/faulty.md
-[sokf:schema-globs]: /knowledge/schemas/globs.md
-[sokf:schema-issue]: /knowledge/schemas/issue.md
-[sokf:schema-overview]: /knowledge/schemas/overview.md
-[sokf:schema-readme]: /knowledge/schemas/readme.md
-[sokf:schema-refused]: /knowledge/schemas/refused.md
-[sokf:schema-requirement]: /knowledge/schemas/requirement.md
-[sokf:schema-twice]: /knowledge/schemas/twice.md
+[sokf:schema-anchored]: /knowledge/schemas/anchored.schema.md
+[sokf:schema-decision]: /knowledge/schemas/decision.schema.md
+[sokf:schema-docs]: /knowledge/schemas/docs.schema.md
+[sokf:schema-faulty]: /knowledge/schemas/faulty.schema.md
+[sokf:schema-globs]: /knowledge/schemas/globs.schema.md
+[sokf:schema-issue]: /knowledge/schemas/issue.schema.md
+[sokf:schema-overview]: /knowledge/schemas/overview.schema.md
+[sokf:schema-readme]: /knowledge/schemas/readme.schema.md
+[sokf:schema-refused]: /knowledge/schemas/refused.schema.md
+[sokf:schema-requirement]: /knowledge/schemas/requirement.schema.md
+[sokf:schema-twice]: /knowledge/schemas/twice.schema.md

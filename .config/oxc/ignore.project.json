@@ -1,17 +1,1 @@
-[
-  "dist/",
-  "node_modules/",
-  "templates/",
-  ".github/",
-  "outputs/",
-  "coverage/",
-  "*.lock",
-  "schema/",
-  ".claude/skills/",
-  "sokf-spec/json/",
-  "AGENTS.md",
-  "/archive/",
-  "/crates/",
-  "/sokf-spec/",
-  "/harness/"
-]
+["dist/", "node_modules/", "coverage/", "*.lock", "/archive/", "/crates/"]

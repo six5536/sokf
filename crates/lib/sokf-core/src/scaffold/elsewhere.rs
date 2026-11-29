@@ -58,6 +58,9 @@ pub struct Elsewhere {
 /// documents, and the roots of the stores nested inside it, whose
 /// documents belong to another store.
 pub struct Scope<'a> {
+    /// The root of the type's store, whose `schemas/` holds the examples
+    /// that the scan leaves out.
+    pub store: &'a RepoPath,
     /// The type's directory: the schema's `root`, or else the store's root.
     pub dir: &'a RepoPath,
     /// The roots of the other stores that lie inside `dir`.
@@ -66,9 +69,12 @@ pub struct Scope<'a> {
 
 impl Scope<'_> {
     /// `holds` returns whether `path` lies in the scope and in no nested
-    /// store.
+    /// store, and isn't an example, which counts no number (CLI-6_AC-133).
+    // sokf-implements: CLI-6_AC-133
     fn holds(&self, path: &RepoPath) -> bool {
-        path.starts_with(self.dir) && !self.nested.iter().any(|n| path.starts_with(n))
+        path.starts_with(self.dir)
+            && !self.nested.iter().any(|n| path.starts_with(n))
+            && !crate::walk::is_example(path, std::slice::from_ref(self.store))
     }
 
     /// `pathspec` returns the scope's directory as a git pathspec, relative
@@ -252,7 +258,8 @@ fn raw(out: &[u8]) -> impl Iterator<Item = (String, String)> {
 }
 
 /// `md_path` returns `path`, a path from the top of the worktree, as a
-/// repository path, when it is a `.md` file in `scope`.
+/// repository path, when it is a `.md` file in `scope` other than an
+/// example, which the name of the file tells apart.
 fn md_path(path: &str, scope: &Scope<'_>) -> Option<RepoPath> {
     if Path::new(path).extension().is_none_or(|e| e != "md") {
         return None;

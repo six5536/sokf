@@ -1,0 +1,14 @@
+---
+type: Issue
+id: issue-001-example
+title: Example
+state: open
+kind: feature
+links:
+  - rel: implements
+    to: target-id
+---
+
+# Example
+
+The index writer drops the entry of a moved file.

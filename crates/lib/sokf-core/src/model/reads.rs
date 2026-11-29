@@ -73,6 +73,11 @@ pub enum Query {
         /// schema without that const, the schema's path.
         key: String,
     },
+    /// The query reads the examples of the Schema document at a path: which
+    /// files of its directory pair with it, and what each of them holds. An
+    /// example that changes, appears, or goes answers the query of the
+    /// schema that its name pairs it with (CACHE-1_AC-101).
+    Examples(RepoPath),
     /// The query reads whether a document plans a file at a path: whether an
     /// open issue, for example, links the path in its Files section. A check
     /// of a planned path reads the query of the path and of each directory
@@ -118,6 +123,7 @@ impl Query {
             Query::Citations(p) => format!("citations:{p}"),
             Query::Directory(p) => format!("dir:{p}"),
             Query::Schema { knowledge, key } => format!("{SCHEMA_PREFIX}{knowledge}:{key}"),
+            Query::Examples(p) => format!("examples:{p}"),
             Query::Planned(p) => format!("planned:{p}"),
             Query::Identities => "identities".to_string(),
             Query::Unsettled => "unsettled".to_string(),
@@ -237,6 +243,7 @@ mod tests {
             .key(),
             "schema:0:Note"
         );
+        assert_eq!(Query::Examples(p.clone()).key(), "examples:/k/a.md");
         assert_eq!(Query::Identities.key(), "identities");
         let mut reads = Reads::default();
         reads.note(Query::Exists(p.clone()));

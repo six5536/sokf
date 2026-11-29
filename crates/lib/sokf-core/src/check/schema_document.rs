@@ -1,8 +1,8 @@
 //! This module holds the checks that the schema specification requires:
 //! that sokf checks each document against the schema of its type, that each
 //! type has one schema, that a `Schema` document lives in `schemas/`, and
-//! that the scaffolds derived from a schema and the schema's examples pass
-//! the schema.
+//! that the schema's examples pass the schema and its guidance follows the
+//! schema's sections.
 
 use tramlines_md::check as engine;
 
@@ -14,15 +14,20 @@ use crate::{
 };
 
 /// `check_schema` checks schema `i` of `knowledge` against the grammar's
-/// `schema-document` schema. It also checks the scaffolds that the schema
-/// derives and the schema's examples against the schema. The check records
-/// that it read the schema's key. The key is the type that the schema claims.
-/// The cache therefore runs this check again when a user adds or removes a
-/// schema for the same type. It also runs this check again when the formats
-/// file changes a format or a type that the schema uses (CACHE-1_AC-15).
+/// `schema-document` schema, up to the line that closes its fence, and
+/// leaves the guidance after the fence out of that check. It also reports
+/// the engine's check of the schema, of its examples, and of its guidance,
+/// and the check of the name of each example file against its states. The
+/// check records that it read the schema's key. The key is the type that the
+/// schema claims. The cache therefore runs this check again when a user adds
+/// or removes a schema for the same type. It also runs this check again when
+/// the formats file changes a format or a type that the schema uses
+/// (CACHE-1_AC-15), and when an example changes, appears, or goes
+/// (CACHE-1_AC-101).
 // sokf-implements: SOKF_SCHEMA_13
 // sokf-implements: SOKF_SCHEMA_15
 // sokf-implements: CACHE-1_AC-15
+// sokf-implements: FORMAT-6_AC-8
 pub fn check_schema(knowledge: &Knowledge, i: usize, ctx: &Ctx<'_>) -> Vec<Finding> {
     let mut findings = Vec::new();
     let Some(k) = ctx.knowledge else {
@@ -34,8 +39,9 @@ pub fn check_schema(knowledge: &Knowledge, i: usize, ctx: &Ctx<'_>) -> Vec<Findi
         index: i,
     };
     ctx.model.note(ctx.model.schema_query(r));
+    let head = document.head();
     let out = check_against(
-        doc_view(&document.doc),
+        doc_view(&head),
         &ctx.compiled.schema_document,
         &States::default(),
         ctx,
@@ -62,6 +68,7 @@ pub fn check_schema(knowledge: &Knowledge, i: usize, ctx: &Ctx<'_>) -> Vec<Findi
     if let Some(schema) = ctx.compiled.schema(r) {
         findings.extend(self_check(document, schema, r, ctx));
         findings.extend(markers_off(document, schema, ctx));
+        findings.extend(super::examples::check_names(document, schema, ctx.model));
     }
     findings
 }
@@ -217,14 +224,16 @@ pub fn check_additional(view: super::DocView<'_>, r: SchemaRef, ctx: &Ctx<'_>) -
     .findings
 }
 
-/// `self_check` checks a schema's scaffolds and examples against the schema
-/// with the engine's `check_schema`. The engine derives each scaffold from
-/// the schema. It checks each scaffold and each example against the schema's
-/// rules. Through `SchemaHost`, it also checks them against the rules that
-/// only sokf knows: the core fields of the frontmatter and the schema's
-/// `links`. It checks an example as it checks a scaffold, with every rule
-/// that depends on the repository turned off, so the links of a scaffold or
-/// an example need no real file or document.
+/// `self_check` checks the schema with the engine's `check_schema`: the
+/// examples of its formats, the spellings of its patterns, the words of its
+/// labels, and each fixed text that no unit can hold. It adds the findings
+/// of the check of the schema's examples and guidance, which the run made
+/// when it compiled the schema, because a document of the type quotes the
+/// examples that the check kept. Through `SchemaHost`, the engine holds each
+/// example to the rules that only sokf knows too: the core fields of the
+/// frontmatter and the schema's `links`, with every rule that depends on the
+/// repository turned off, so the links of an example need no real file or
+/// document.
 // sokf-implements: FORMAT-1_AC-7
 fn self_check(
     document: &crate::model::SchemaDocument,
@@ -234,9 +243,12 @@ fn self_check(
 ) -> Vec<Finding> {
     let ctx = Ctx {
         knowledge: Some(r.knowledge),
-        scaffold: true,
+        example: true,
         ..*ctx
     };
     let host = SchemaHost::new(&ctx, schema);
-    engine::check_schema(&schema.core, &host, &document.doc.path, &document.id())
+    let mut findings =
+        engine::check_schema(&schema.core, &host, &document.doc.path, &document.id());
+    findings.extend(ctx.compiled.examined(r).iter().cloned());
+    findings
 }
