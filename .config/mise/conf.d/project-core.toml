@@ -5,7 +5,7 @@ min_version = "2026.11.4"
 [tools]
 node = "26"
 python = "3.14"
-"npm:@six5536/sokf" = { version = "0.9.0", allow_low_downloads = true }
+"npm:@six5536/sokf" = { version = "0.10.0", allow_low_downloads = true }
 "npm:@six5536/pakf" = { version = "0.3.0", allow_low_downloads = true }
 "npm:oxfmt" = "0.77.0"
 shfmt = "3.14.1"

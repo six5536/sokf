@@ -62,6 +62,31 @@ pub fn sokf_label(link: &Link) -> Option<String> {
     }
 }
 
+/// `inline_parts` splits `inline`, the destination of an inline link as
+/// tramlines-md gives it, from `](` to the closing `)`, into the path, with
+/// its fragment, and whether a title follows it. The path ends at its first
+/// space, tab, or line ending, or, in the form `<…>`, at its first `>` that
+/// no backslash escapes, because the Markdown standard lets a destination
+/// hold such a space only in that form (`SOKF_VALIDATION_67`).
+pub(crate) fn inline_parts(inline: &str) -> (&str, bool) {
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r');
+    let inner = inline.strip_prefix("](").unwrap_or(inline);
+    let inner = inner.strip_suffix(')').unwrap_or(inner).trim_matches(blank);
+    let (path, rest) = match inner.strip_prefix('<') {
+        Some(angled) => {
+            let mut escaped = false;
+            let end = angled.char_indices().find(|&(_, c)| {
+                let closes = c == '>' && !escaped;
+                escaped = c == '\\' && !escaped;
+                closes
+            });
+            end.map_or((angled, ""), |(i, _)| (&angled[..i], &angled[i + 1..]))
+        }
+        None => inner.split_once(blank).unwrap_or((inner, "")),
+    };
+    (path, !rest.trim_matches(blank).is_empty())
+}
+
 /// `IncludeTarget` is the target of an include marker, in one of its two
 /// forms (`SOKF_FORMAT_88`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,6 +169,24 @@ impl IncludeTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_inline_destination_splits_into_its_path_and_title() {
+        for (inline, path, title) in [
+            ("](/k/a.md)", "/k/a.md", false),
+            ("](/k/a.md#b)", "/k/a.md#b", false),
+            ("]( /k/a.md )", "/k/a.md", false),
+            ("](/k/a\u{a0}b.md)", "/k/a\u{a0}b.md", false),
+            ("](</k/my a.md>)", "/k/my a.md", false),
+            ("](</k/a\\>b.md>)", "/k/a\\>b.md", false),
+            ("](/k/a.md \"A\")", "/k/a.md", true),
+            ("](/k/a.md 'A')", "/k/a.md", true),
+            ("](/k/a.md\t(A))", "/k/a.md", true),
+            ("](</k/my a.md> \"A\")", "/k/my a.md", true),
+        ] {
+            assert_eq!(inline_parts(inline), (path, title), "{inline}");
+        }
+    }
 
     #[test]
     fn labels_split_into_their_parts() {

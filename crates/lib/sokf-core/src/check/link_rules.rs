@@ -74,6 +74,7 @@ pub fn check(
                     "SOKF_SCHEMA_33",
                     message,
                 )
+                .of_rule(rule.common.line)
                 .at(&at(&rule.rel)),
             );
         };

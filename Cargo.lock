@@ -1759,7 +1759,7 @@ checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
 
 [[package]]
 name = "sokf"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "agent-harness-adapter-core",
  "assert_cmd",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "sokf-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "agent-harness-adapter-core",
  "dunce",
@@ -1985,9 +1985,9 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tramlines-core"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69c936ddd3116ea0405cc191c345ebbb58fdedb4346840bad2a6b29da7f3c01b"
+checksum = "e4ddd360b78ee2db03ce57f0d39ebeb8c6fb097beebee3e156fbbad3ec4a9699"
 dependencies = [
  "regex",
  "saphyr",
@@ -1999,9 +1999,9 @@ dependencies = [
 
 [[package]]
 name = "tramlines-md"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "103acee9027fc8a24a06b3e53da3eac7a86ba2a7d3b01f0740412f39f4ac5295"
+checksum = "ad4a27d68bbd299f86ba89d8d90f51d5206de68b476267ae8e43ab353751ca68"
 dependencies = [
  "comrak",
  "regex",

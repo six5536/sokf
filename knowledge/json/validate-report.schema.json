@@ -5,14 +5,14 @@
   "type": "object",
   "properties": {
     "errors": {
-      "description": "Every error, ordered by path, then by line.",
+      "description": "Every error, ordered by path, then by line, and on one line by the rules that raised them.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Finding"
       }
     },
     "warnings": {
-      "description": "Every warning, ordered by path, then by line.",
+      "description": "Every warning, ordered by path, then by line, and on one line by the rules that raised them.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/Finding"

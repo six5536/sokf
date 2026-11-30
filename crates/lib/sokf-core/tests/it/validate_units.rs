@@ -304,23 +304,140 @@ title: Comp example
         .collect();
     assert!(mine.is_empty(), "{}", json(&clean));
     // A second document that uses the same keys clashes with the first, and
-    // validation reports the clash in both documents.
+    // validation reports the clash once in each document, at the heading that
+    // holds the key's anchor, though the item captures the key too.
     tree.write(
         "knowledge/comp-b.md",
         "---\ntype: Comp\nid: comp-b\ntitle: Beta\n---\n\n# Beta\n\n- logging: writes the log\n\n## logging detail\n",
     );
     let clashing = tree.validate(false, CacheMode::Off);
-    let paths: Vec<String> = clashing
+    let places: Vec<(String, Option<usize>)> = clashing
         .errors
         .iter()
         .filter(|f| f.message.contains("is also captured by"))
-        .map(|f| f.path.file_name().to_string())
+        .map(|f| (f.path.file_name().to_string(), f.line))
         .collect();
     assert_eq!(
-        paths,
-        vec!["comp-a.md", "comp-a.md", "comp-b.md", "comp-b.md"],
+        places,
+        vec![
+            ("comp-a.md".to_string(), Some(12)),
+            ("comp-b.md".to_string(), Some(11))
+        ],
         "{}",
         json(&clashing)
+    );
+}
+
+// A key that one fence captures twice, by a line that repeats it and by the
+// line that defines it, clashes once with the document that also captures it.
+// sokf-tests: EXT-5_AC-1
+// sokf-tests: EXT-5_AC-4
+#[test]
+fn a_key_captured_twice_clashes_once() {
+    let tree = TempTree::fixture("clean");
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two lines of a fence.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^ref (?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              min: 0\n              unique: knowledge\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+<a id="p-1"></a>
+
+```text
+ref P-1
+P-1
+```
+"#,
+        )],
+    );
+    tree.write(
+        "knowledge/twice-a.md",
+        "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n```text\nref P-1\nP-1\n```\n",
+    );
+    tree.write(
+        "knowledge/twice-b.md",
+        "---\ntype: Twice\nid: twice-b\ntitle: B\n---\n\n# B\n\n```text\nP-1\n```\n",
+    );
+    tree.validate(true, CacheMode::Off);
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{}", json(&again));
+    let clashes = |name: &str| -> Vec<String> {
+        on(&again.errors, name)
+            .filter(|f| f.criterion == "SOKF_FORMAT_69")
+            .map(|f| said(&f.message))
+            .collect()
+    };
+    assert_eq!(
+        clashes("twice-a.md"),
+        vec!["key `P-1` is also captured by /knowledge/twice-b.md"],
+        "{}",
+        json(&again)
+    );
+    assert_eq!(
+        clashes("twice-b.md"),
+        vec!["key `P-1` is also captured by /knowledge/twice-a.md"],
+        "{}",
+        json(&again)
+    );
+}
+
+// A key that an item and a line of a fence both capture, and whose slug is
+// the suffixed slug of a repeated heading, clashes with the heading once, at
+// the item, which holds the key's anchor.
+// sokf-tests: SOKF_FORMAT_68
+// sokf-tests: EXT-5_AC-5
+#[test]
+fn a_key_captured_twice_clashes_with_a_suffixed_heading_once() {
+    let tree = TempTree::fixture("clean");
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, an item and a line of a fence.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\nsections:\n  - heading: { from: title }\n    level: 1\n    blocks:\n      - kind: bullet-list\n        each:\n          pattern: '^(?P<p>FOO-\\d+): .+$'\n          key: p\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^(?P<p>FOO-\\d+)$'\n              key: p\n              key-repeats: true\n  - heading: Foo\n    level: 2\n    repeat: true\n    blocks: []\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+- <a id="foo-1"></a>FOO-1: a part
+
+```text
+FOO-1
+```
+
+## Foo
+"#,
+        )],
+    );
+    tree.write(
+        "knowledge/twice-a.md",
+        "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n- FOO-1: a part\n\n```text\nFOO-1\n```\n\n## Foo\n\n## Foo\n",
+    );
+    tree.validate(true, CacheMode::Off);
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{}", json(&again));
+    let clashes: Vec<(Option<usize>, String)> = on(&again.errors, "twice-a.md")
+        .filter(|f| f.criterion == "SOKF_FORMAT_68")
+        .map(|f| (f.line, said(&f.message)))
+        .collect();
+    assert_eq!(
+        clashes,
+        vec![(
+            Some(9),
+            "key `FOO-1` has the slug `foo-1` of the heading at line 17; keys and headings share one namespace".to_string()
+        )],
+        "{}",
+        json(&again)
     );
 }
 

@@ -35,6 +35,7 @@ pub use generated::asset_include;
 pub use host::{SchemaHost, SokfHost, check_against};
 pub use index::check_indexes;
 pub use lifecycle::{derived_dir, placed};
+pub(crate) use links::canonical_to;
 pub use plans::{capture_plans_of, planned_by};
 pub use tramlines_md::check::{
     Capture, CheckOutput, LabelRepair, Placement, Repair, Spot, heading_col, placements,
@@ -175,15 +176,8 @@ pub fn capture_keys_of(
             }
         }
         let capped = model.knowledges[k].capped();
-        for (c, id) in out.captures.iter().cloned().zip(ids) {
-            // The capture that holds the key's anchor is the one at whose
-            // spot the engine places the anchor that `Capture::anchor` names,
-            // or a heading whose own slug is that id, which is its anchor
-            // already. The captures of one block share the block's spot, so
-            // each of them holds the anchor, because the engine doesn't
-            // export which of them it chose.
-            let holds_anchor = c.heading_slug.as_deref() == Some(id.as_str())
-                || out.anchors.iter().any(|a| a.spot == c.spot && a.id == id);
+        let holders = anchor_holders(&out, &ids);
+        for ((c, id), holds_anchor) in out.captures.iter().cloned().zip(ids).zip(holders) {
             keys.add(KeyEntry {
                 id,
                 key: c.key,
@@ -198,6 +192,47 @@ pub fn capture_keys_of(
         }
     }
     keys
+}
+
+/// `anchor_holders` tells, for each capture of `out`, whether it holds the
+/// anchor of its key, whose id `ids` gives at the same index: a heading
+/// whose own slug is the id, which is its anchor already, or the capture
+/// that the engine places the anchor at. The captures of one block, such as
+/// the lines of one fence, share the block's spot, so of the captures of
+/// the anchor's key at its spot, the holder is the one that the engine's
+/// `holder` chooses: a heading, else the first whose rule neither pairs nor
+/// declares `key-repeats`, else the first that doesn't pair, because the
+/// others only refer to the key. The engine places the anchor at its
+/// holder's spot, and names the key as the holder reads it, but doesn't
+/// export which capture that is.
+// sokf-implements: EXT-9_AC-12
+fn anchor_holders(out: &CheckOutput, ids: &[String]) -> Vec<bool> {
+    let caps = &out.captures;
+    let mut holds: Vec<bool> = caps
+        .iter()
+        .zip(ids)
+        .map(|(c, id)| c.heading_slug.as_deref() == Some(id.as_str()))
+        .collect();
+    for anchor in &out.anchors {
+        let at: Vec<usize> = (0..caps.len())
+            .filter(|&i| {
+                let c = &caps[i];
+                ids[i] == anchor.id && c.spot == anchor.spot && c.key == anchor.key
+            })
+            .collect();
+        let holder = at
+            .iter()
+            .find(|&&i| caps[i].heading_slug.is_some())
+            .or_else(|| {
+                at.iter()
+                    .find(|&&i| caps[i].pairs.is_none() && !caps[i].repeats)
+            })
+            .or_else(|| at.iter().find(|&&i| caps[i].pairs.is_none()));
+        if let Some(&i) = holder {
+            holds[i] = true;
+        }
+    }
+    holds
 }
 
 /// `cap` returns `scope` capped at the store when the store's manifest
@@ -569,9 +604,14 @@ pub fn check_additional(
 /// and the other documents that capture it (grammar `unique`).
 // sokf-implements: EXT-3_AC-1
 // sokf-implements: EXT-5_AC-1
+// sokf-implements: EXT-5_AC-4
 fn uniqueness_of(model: &Model, keys: &KeyIndex, doc: &crate::Document) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let mut clashes: BTreeMap<(RepoPath, usize, String), Vec<RepoPath>> = BTreeMap::new();
+    // The clashes are gathered by the key's slug, the id of its anchor,
+    // because the slug is what must be unique: a key that the document
+    // captures on two lines, such as an item and the heading that pairs with
+    // it, clashes once.
+    let mut clashes: BTreeMap<String, Vec<RepoPath>> = BTreeMap::new();
     for e in keys.of_document(&doc.path) {
         let s = e.id.clone();
         // Two captures in one document belong to the document's own check
@@ -606,20 +646,24 @@ fn uniqueness_of(model: &Model, keys: &KeyIndex, doc: &crate::Document) -> Vec<F
         if others.is_empty() {
             continue;
         }
-        clashes
-            .entry((e.path.clone(), e.line, e.key.clone()))
-            .or_default()
-            .extend(others);
+        clashes.entry(e.id.clone()).or_default().extend(others);
     }
-    for ((path, line, key), mut others) in clashes {
+    for (id, mut others) in clashes {
         others.sort();
         others.dedup();
+        // The finding stands at the first capture by line that holds the
+        // key's anchor, as the finding of an uncited key does (EXT-9_AC-12),
+        // else at the key's first capture by any rule, and it names the key
+        // as that capture spells it.
+        let Some(at) = keys.anchor_capture(&doc.path, &id) else {
+            continue;
+        };
         let names: Vec<String> = others.iter().map(ToString::to_string).collect();
         findings.push(Finding::error(
-            path,
-            Some(line),
+            doc.path.clone(),
+            Some(at.line),
             "SOKF_FORMAT_69",
-            format!("key `{key}` is also captured by {}", names.join(", ")),
+            format!("key `{}` is also captured by {}", at.key, names.join(", ")),
         ));
     }
     findings

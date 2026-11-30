@@ -453,6 +453,7 @@ proptest! {
         let rule = tramlines_core::grammar::Prohibition {
             pattern: pattern.clone(),
             message: "The line holds no such text.".to_string(),
+            line: 1,
         };
         let said = refused(&line, std::slice::from_ref(&rule), example.as_deref());
         match pattern.find(&line) {

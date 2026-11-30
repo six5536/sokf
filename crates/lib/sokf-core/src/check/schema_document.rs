@@ -98,6 +98,7 @@ fn markers_off(
             "EXT-9_AC-8",
             "`markers.check` is `off`, so sokf checks no `cited-by` entry that uses `from-marker`",
         )
+        .of_rule(first.common.line)
         .at(&Locator::schema(document.id()).at("cited-by")),
     )
 }
@@ -225,15 +226,15 @@ pub fn check_additional(view: super::DocView<'_>, r: SchemaRef, ctx: &Ctx<'_>) -
 }
 
 /// `self_check` checks the schema with the engine's `check_schema`: the
-/// examples of its formats, the spellings of its patterns, the words of its
-/// labels, and each fixed text that no unit can hold. It adds the findings
-/// of the check of the schema's examples and guidance, which the run made
-/// when it compiled the schema, because a document of the type quotes the
-/// examples that the check kept. Through `SchemaHost`, the engine holds each
-/// example to the rules that only sokf knows too: the core fields of the
-/// frontmatter and the schema's `links`, with every rule that depends on the
-/// repository turned off, so the links of an example need no real file or
-/// document.
+/// examples of its formats, the spellings of its patterns, and the words of
+/// its labels. It adds the findings of the check of the schema's examples
+/// and guidance, which the run made when it compiled the schema, because a
+/// document of the type quotes the examples that the check kept. A fixed
+/// text that no document can hold fails there, in an example that holds it.
+/// Through `SchemaHost`, the engine holds each example to the rules that only
+/// sokf knows too: the core fields of the frontmatter and the schema's
+/// `links`, with every rule that depends on the repository turned off, so the
+/// links of an example need no real file or document.
 // sokf-implements: FORMAT-1_AC-7
 fn self_check(
     document: &crate::model::SchemaDocument,

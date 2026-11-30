@@ -8,20 +8,6 @@ description: "This schema governs the one document that specifies SOKF schemas: 
 ```yaml
 line-limit: 0
 
-guidance: >
-  The schema specification defines how a schema constrains the documents of a knowledge
-  store, for the people and agents who write schemas and the validators that check them.
-  The store contains one document of this type. Each normative rule is a criterion in the
-  EARS form, with a key of the form `SOKF_SCHEMA_NUMBER`, where `NUMBER` is the number of
-  the criterion. A new criterion takes the next free number, and no criterion reuses the
-  number of a removed one, because other documents and the code cite criteria by key. The
-  subject of each criterion is the conforming thing, or the role that the rule binds. Each
-  subject is one of the terms of section 1. All other text is informative. A named list, a
-  bullet list whose items each name one thing in backticks and then say what it is, takes
-  the place of a table. The sections keep their
-  numbers, because the specification and the documents that cite it refer to a section by
-  its number, such as §7.
-
 frontmatter:
   type:
     const: SokfSchemaSpecification
@@ -29,15 +15,11 @@ frontmatter:
     const: sokf-schema-spec
   title:
     const: "SOKF: Schema specification"
-  description:
-    example: "This specification defines the schemas of a knowledge store: what a schema governs, and its rules, examples, lifecycles, and templates."
+  description: {}
   version:
     template: "${:int}.${:int}"
-    example: "0.7"
-    guidance: The version is the SOKF version that the document defines.
   status:
     enum: [draft, stable]
-    guidance: "The status is `draft` while the version is open to change, and `stable` after the version is fixed."
 
 types:
   sokf-rule-id: 'SOKF_SCHEMA_\d+'
@@ -127,9 +109,6 @@ formats:
 sections:
   - heading: { from: title }
     level: 1
-    guidance: >
-      The opening is the fixed sentence that says what the specification defines.
-      Informative sentences follow it and say what SOKF is and what a schema does for a store.
     blocks:
       - kind: prose
         rules:
@@ -149,28 +128,11 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "SOKF is a format in which agents and people both read and maintain the knowledge of a system, such as the contract and the design of the Plan 9 plumber. A schema states what each type of document contains, so that every design in a store has the same sections."
       - kind: bullet-list
-        guidance: >
-          A contents list follows the opening, with one item for each section of the
-          specification, in order. Each item links to the section's heading, so that a reader
-          sees the outline of the whole specification before any of its sections.
         each:
           template: "[${}](#${:slug})"
-          example:
-            - "[About this specification](#about-this-specification)"
-            - "[1. Terminology](#1-terminology)"
-            - "[2. Schema documents](#2-schema-documents)"
-            - "[3. What a schema governs](#3-what-a-schema-governs)"
-            - "[4. Rules](#4-rules)"
-            - "[5. New documents and examples](#5-new-documents-and-examples)"
-            - "[6. Lifecycle](#6-lifecycle)"
-            - "[7. Templates](#7-templates)"
-            - "[8. Id templates](#8-id-templates)"
-            - "[9. Schema terms](#9-schema-terms)"
   - heading: About this specification
     level: 2
-    guidance: This section is fixed text that says how the specification states its rules.
     blocks:
       - kind: prose
         max: { hard: 1, when-at-limit: "Put any other text in the section that it concerns." }
@@ -179,11 +141,6 @@ sections:
   - heading: "1. Terminology"
     level: 2
     rule-id: section-1
-    guidance: >
-      This section lists the terms that the specification adds to those of the format
-      specification, one in each item: the term in backticks, then its definition. Each further fact about a term has a sentence of its own. The
-      subject of each criterion is one of these terms, because the schema declares them as
-      the type `sokf-subject`, and the validator checks each subject against that type.
     blocks:
       - kind: prose
         max: { hard: 1, when-at-limit: "Define each term in an item of the list that follows." }
@@ -200,22 +157,14 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example:
-            - "`unit`: A heading, paragraph, list item, table row, line of a fence, or frontmatter value, such as the heading of the Approach section of the plumber's design."
-            - "`placeholder`: A typed element of a template, `${name:type}`, that matches any value of its type, as `${:slug}` matches `plumber`."
-            - "`skeleton`: The new document that a tool derives from a schema for one combination of the states of its lifecycle."
   - heading: "2. Schema documents"
     level: 2
     rule-id: section-2
-    guidance: This section says how a Schema document contains its schema.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -225,20 +174,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The Schema document `knowledge/schemas/design.md` contains the schema of the type `Design`, which governs the design of the plumber and every other design in the store."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_20 [ubiquitous]: the Schema document SHALL contain its schema as a single fenced YAML block."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -248,28 +190,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`line-limit`: The largest number of lines that a document of the type can contain, such as 2000 for a design."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          type: Schema
-          id: schema-design
-          title: Design Schema
   - heading: "3. What a schema governs"
     level: 2
     rule-id: section-3
-    guidance: This section describes the three ways for a schema to identify the files that it governs, and the rules for each.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -279,20 +211,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The design schema declares the `type` const `Design`, so it governs `design-plumber` wherever the design is in its knowledge store."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_30 [ubiquitous]: the schema SHALL identify the files that it governs in exactly one of the three ways."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -302,28 +227,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`type`: A `type` const in the `frontmatter` rules of the schema, such as `Design`. The schema governs every document of that type."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          frontmatter:
-            type:
-              const: Design
   - heading: "4. Rules"
     level: 2
     rule-id: section-4
-    guidance: This section says how a document conforms to its schema, and which of its links and citations count toward the entries of its schema.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -333,20 +248,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The design of the plumber links to `contract-plumbing` with the relationship `implements`, and that link counts toward the `implements` entry in the `links` of the design schema."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_40 [ubiquitous]: the document SHALL have only links whose `rel` appears in an entry of its schema."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -356,29 +264,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`implements`: The document describes how its building block keeps the promises of the target, as `design-plumber` describes how the plumber keeps the promises of `contract-plumbing`."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          links:
-            - rel: implements
-              to-type: Contract
-              min: 0
   - heading: "5. New documents and examples"
     level: 2
     rule-id: section-5
-    guidance: This section says how a tool derives the skeleton of a new document, how the validator checks the examples and the guidance of a schema, and which markers a document can keep from an earlier tool.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -388,20 +285,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The command `sokf new Design` writes the skeleton of a design, and names the example of a design of the plumber that the writer follows."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_50 [ubiquitous]: the validator SHALL check each example of a schema at the states in its frontmatter."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -411,28 +301,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`sokf:optional`: The pair of markers around a section or a block that the schema allows but does not require, such as the Approach section of a design."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          <!-- sokf:optional -->
-          ## Approach
-          <!-- /sokf:optional -->
   - heading: "6. Lifecycle"
     level: 2
     rule-id: section-6
-    guidance: This section says how a schema declares a lifecycle, how a document records its state in each dimension, and how a path-enforced state determines the directory of the document.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -442,20 +322,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "While its state is `open`, the issue for the matcher's report of the failed pattern is in `knowledge/issues/open/`. After its state changes to `closed`, the validator's fix moves the issue to `knowledge/issues/closed/`."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_60 [ubiquitous]: the document SHALL be in the directory that its path-enforced states determine."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -465,25 +338,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`root`: The directory that contains the directories of the path-enforced states, such as `/knowledge/issues`, which contains `open/` and `closed/`."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: "state: open"
   - heading: "7. Templates"
     level: 2
     rule-id: section-7
-    guidance: This section says how a rule fixes the shape of a unit with text, a template, or a pattern, and which types a placeholder can have.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -493,20 +359,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The template `design-${:slug}` matches the id `design-plumber`, because the placeholder `${:slug}` matches `plumber`."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_70 [ubiquitous]: the schema SHALL give each rule that fixes the shape of a single unit exactly one of `text`, `template`, and `pattern`."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -516,28 +375,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`template`: The text that a unit matches, with a typed placeholder wherever the text varies, such as `design-${:slug}`."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          code:
-            template: '${:requirement-code}'
-            example: 'PLMB'
   - heading: "8. Id templates"
     level: 2
     rule-id: section-8
-    guidance: This section says how a schema constrains the id of a document with a template or a const, and how a tool fills in the template.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -547,20 +396,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The command `sokf new Design --slug plumber` fills the id template `design-${:slug}` to make the id `design-plumber`, and the design keeps that id when its file moves."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_80 [ubiquitous]: the schema SHALL declare only id templates that become slugs when `x` replaces each placeholder."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -570,27 +412,18 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`${:slug}`: One or more slug words, such as `plumber`."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: |
-          id:
-            template: "design-${:slug}"
   - heading: "9. Schema terms"
     level: 2
     rule-id: section-9
-    guidance: This section lists the keys that the SOKF schema extension adds to the terms of the tramlines-md grammar.
     blocks-ordered: false
     blocks:
       - kind: prose
         optional: true
         repeat: true
-        guidance: >
-          A paragraph explains a rule and is informative. A sentence that says what has to be
-          true is a criterion, not prose, because only a criterion is normative.
         each:
           pattern: "."
           prohibited-patterns:
@@ -600,20 +433,13 @@ sections:
                 message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
               },
             ]
-          example: "The key scope `repository` requires a key such as `PLUMB-1` to be unique across every knowledge store in the repository. A bare link to `PLUMB-1` therefore resolves to the plumber's contract."
       - kind: bullet-list
         optional: true
         repeat: true
-        guidance: >
-          A list contains criteria, or it is a named list in place of a table. A sentence
-          before a named list says what the list contains, and each item describes one thing:
-          its name in backticks, then what it is. Each further fact about the thing has a sentence of its own. A paragraph or an example separates two lists, because
-          two lists in a row read as one list.
         rules:
           - format: sokf-criterion
             unique: repository
             min: 0
-            example: "SOKF_SCHEMA_90 [ubiquitous]: the schema SHALL conform to the tramlines-md grammar together with the SOKF schema extension."
           - template: "`${}`: ${}"
             min: 0
             prohibited-patterns:
@@ -623,11 +449,60 @@ sections:
                   message: "The prose of a specification uses no requirement keyword, such as SHALL or must, because only a criterion states a requirement.",
                 },
               ]
-            example: "`Block kind`: `include`. An `include` block of a design is a block that sokf fills with a region of a file, such as a function of `match.c`."
       - kind: code
         optional: true
         repeat: true
         lang: any
-        guidance: A code block shows an example of a rule, and it adds no rule of its own.
-        example: "unique: repository"
 ```
+
+The schema specification defines how a schema constrains the documents of a knowledge store, for the people and the agents who write schemas, and for the validators that check documents against them. It is the only document of its type, so its schema fixes its title, its id, its sections, and the sentences that say what it defines, how it states its rules, and whose terms it uses. Set `version` to the version of SOKF that the document defines, and `status` to `draft` while that version can still change, and to `stable` once it is fixed.
+
+Each normative rule is a criterion in the EARS form, with a key `SOKF_SCHEMA_NUMBER`. Give a new criterion the next free number, and never reuse the number of a removed one, because other documents and the code cite criteria by their keys. The subject of a criterion is the thing that conforms or the role that the rule binds, and it is a term of section 1 or of the format specification. A new subject needs its name in the schema's type `sokf-subject` too, against which the format of a criterion checks each subject.
+
+Everything that isn't a criterion is informative. Prose explains a rule, and a sentence that says what has to be true belongs in a criterion instead, because only a criterion is normative. A code block shows an example of a rule and adds no rule of its own. A named list takes the place of a table: introduce it with a sentence, and start each item with the name of one thing in backticks, then a colon and what it is, with each further fact in a sentence of its own. Put a paragraph or a code block between two lists, because two lists in a row read as one.
+
+Keep the numbers of the sections, because the specification and the documents that cite it refer to a section by its number, as in §7.
+
+# ${title}
+
+After the fixed sentence, say what SOKF is and what a schema does for a store. Then list the sections, each with its number, as its heading has it.
+
+## About this specification
+
+The section holds its fixed text and nothing else.
+
+## 1. Terminology
+
+After the fixed sentence, define each term that the specification adds to those of the format specification, in an item of its own: the term in backticks, a colon, and what it is.
+
+## 2. Schema documents
+
+State how a Schema document holds its schema, its guidance, and the examples beside it.
+
+## 3. What a schema governs
+
+State the ways in which a schema names the files that it governs, and the rules for each of them.
+
+## 4. Rules
+
+State how a document conforms to its schema, and which of its links and citations count towards the entries of the schema.
+
+## 5. New documents and examples
+
+State how a tool derives the skeleton of a new document, how the validator checks the examples and the guidance of a schema, and which markers a document can keep from an earlier tool.
+
+## 6. Lifecycle
+
+State how a schema declares a lifecycle, how a document records its state in each dimension, and how a path-enforced state decides the directory of the document.
+
+## 7. Templates
+
+State how a rule fixes the shape of a unit with a text, a template, or a pattern, and which types a placeholder can have.
+
+## 8. Id templates
+
+State how a schema constrains the id of a document with a template or a const, and how a tool fills in the template.
+
+## 9. Schema terms
+
+List the keys that the SOKF schema extension adds to the terms of the tramlines-md grammar.

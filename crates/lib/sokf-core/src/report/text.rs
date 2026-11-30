@@ -78,7 +78,7 @@ pub fn text(report: &Report, warnings: bool) -> String {
     );
     let listed = findings.len() - report.errors.len();
     if listed > 0 {
-        findings.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+        findings.sort_by(|a, b| super::collect::order(a, b));
     }
     for f in findings {
         let severity = match f.severity {

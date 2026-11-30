@@ -229,7 +229,7 @@ fn every_refusal_is_named_on_its_own_line_in_one_pass() {
     let said = new(&tree.root(), &o).unwrap_err().to_string();
     let refused = |line: usize| {
         format!(
-            "  /knowledge/schemas/twice.schema.md:{line}: the value that the skeleton writes for the frontmatter `title` holds `<div>`, which no paragraph can hold: it starts an HTML block"
+            "  /knowledge/schemas/twice.schema.md:{line}: the value that the skeleton writes for the frontmatter `title` holds `<div>`, which the paragraph bound to it can't hold: it reads back as an html block"
         )
     };
     assert_eq!(

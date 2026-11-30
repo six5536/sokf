@@ -4,17 +4,20 @@
 
 use super::Finding;
 
+/// `BY_HAND` starts the end of the words of a `SOKF_FORMAT_60` that `--fix`
+/// declines, before the reason, so that `fixable` leaves such a finding out.
+pub(crate) const BY_HAND: &str = ", by hand, because `--fix` ";
+
 /// `ALWAYS` holds the keys of the findings that `--fix` repairs wherever
 /// they arise: a definition block that is missing, stale, or followed by
 /// content, an index that is missing, a label, a `to`, or an include in a
-/// longer form than its canonical one, a path link to a document or an
-/// asset, a fragment of a label written as text, a sidecar's `resource`, a document out
-/// of the directory of its states or of its schema's root, a heading
-/// that is setext, renamed, or bound to a frontmatter key, and an anchor
-/// that tramlines' repair moves, writes, or removes.
-const ALWAYS: [&str; 15] = [
+/// longer form than its canonical one, a fragment of a label written as
+/// text, a sidecar's `resource`, a document out of the directory of its
+/// states or of its schema's root, a heading that is setext, renamed, or
+/// bound to a frontmatter key, and an anchor that tramlines' repair moves,
+/// writes, or removes.
+const ALWAYS: [&str; 14] = [
     "SOKF_FORMAT_31",
-    "SOKF_FORMAT_60",
     "SOKF_FORMAT_65",
     "SOKF_FORMAT_72",
     "SOKF_FORMAT_77",
@@ -31,11 +34,13 @@ const ALWAYS: [&str; 15] = [
 ];
 
 /// `fixable` returns whether `--fix` repairs the finding `f`: a finding of a
-/// key of `ALWAYS`, a stale include that sokf can regenerate, a fragment
-/// written as a heading's text, a stale index in the generated form, and an
-/// include of an asset by its path.
+/// key of `ALWAYS`, a path link to a document or an asset that `--fix`
+/// rewrites, a stale include that sokf can regenerate, a fragment written as
+/// a heading's text, a stale index in the generated form, and an include of
+/// an asset by its path.
 pub(crate) fn fixable(f: &Finding) -> bool {
     match f.criterion.as_str() {
+        "SOKF_FORMAT_60" => !f.message.contains(BY_HAND),
         "SOKF_FORMAT_85" => !f.message.contains("cannot be regenerated"),
         "SOKF_FORMAT_73" => f.message.contains("uses the heading text"),
         "SOKF_FORMAT_88" => f.message.contains("refers to an asset by path"),
@@ -105,6 +110,16 @@ mod tests {
         assert!(!fixable(&finding(
             "SOKF_FORMAT_73",
             "`#D-1` matches no heading or key in this document"
+        )));
+        assert!(fixable(&finding(
+            "SOKF_FORMAT_60",
+            "the link refers to the document `/k/b.md` by path. Refer to it by id as `[text][sokf:b]`"
+        )));
+        assert!(!fixable(&finding(
+            "SOKF_FORMAT_60",
+            &format!(
+                "the link refers to the document `/k/b.md` by path. Refer to it by id as `[text][sokf:b]`{BY_HAND}would drop the link's title"
+            )
         )));
     }
 }

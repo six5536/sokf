@@ -197,6 +197,33 @@ fn more_links_than_a_hard_limit_quote_the_way_out() {
     assert_eq!(errors(&tree, CacheMode::Off), Vec::<String>::new());
 }
 
+// The finding of a `links` rule carries the line of its rule in the schema,
+// by which the report orders it among the other findings of its line, and a
+// warm run reads that line from the store.
+// sokf-tests: CLI-4_AC-119
+#[test]
+fn a_finding_of_a_links_rule_carries_its_rules_line() {
+    let tree = tree("{ hard: 2, when-at-limit: 'Split the note.' }");
+    // The fix writes the indexes, and the age of every file lets a warm run
+    // trust the store's record of it.
+    tree.validate(true, CacheMode::Off);
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{:?}", again.fixes);
+    common::age(tree.dir(), 10);
+    let rule_lines = |mode| -> Vec<Option<usize>> {
+        tree.validate(false, mode)
+            .errors
+            .iter()
+            .filter(|f| f.criterion == "SOKF_SCHEMA_33")
+            .map(|f| f.rule_line)
+            .collect()
+    };
+    // The rule's `- rel: relates-to` stands on line 16 of the schema.
+    assert_eq!(rule_lines(CacheMode::Off), [Some(16)]);
+    assert_eq!(rule_lines(CacheMode::On), [Some(16)]);
+    assert_eq!(rule_lines(CacheMode::On), [Some(16)]);
+}
+
 // sokf-tests: EXT-8_AC-3
 #[test]
 fn a_soft_limit_bounds_no_links() {

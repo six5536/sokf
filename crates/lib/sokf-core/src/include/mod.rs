@@ -10,7 +10,8 @@ mod pairs;
 mod region;
 
 pub use expand::{
-    DefinitionEntry, Expected, Fenced, expected, expected_for, path_link_label, render_definitions,
+    DefinitionEntry, Expected, Fenced, PathFix, expected, expected_for, path_link_label,
+    render_definitions,
 };
 pub use graph::{includes_body, knowledge_of_additional};
 pub(crate) use pairs::index_labels_as_written;

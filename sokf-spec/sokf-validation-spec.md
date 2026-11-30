@@ -88,6 +88,7 @@ The fix repairs mechanical errors, so that the document check reports only the e
 - <a id="sokf_validation_22"></a>SOKF_VALIDATION_22 [event]: WHEN the validator fixes a tree, the validator SHALL rewrite the `resource` of each sidecar to the root-relative path (starting with `/`) of its asset.
 - <a id="sokf_validation_23"></a>SOKF_VALIDATION_23 [event]: WHEN the validator rewrites the `resource` of a sidecar, the validator SHALL leave every other byte of the frontmatter unchanged.
 - <a id="sokf_validation_24"></a>SOKF_VALIDATION_24 [event]: WHEN the validator fixes a tree, the validator SHALL rewrite each reference in its canonical form ([format specification][sokf:sokf-format-spec] §8), keeping its target.
+- <a id="sokf_validation_67"></a>SOKF_VALIDATION_67 [unwanted]: IF a link to a document or an asset by its path has a title, or a destination whose rewrite changes other text, THEN the validator SHALL leave the link as it is when it fixes a tree.
 - <a id="sokf_validation_25"></a>SOKF_VALIDATION_25 [event]: WHEN the validator fixes a tree, the validator SHALL replace each heading that a schema lists under `renamed-from` with the current heading.
 - <a id="sokf_validation_26"></a>SOKF_VALIDATION_26 [event]: WHEN the validator fixes a tree, the validator SHALL rewrite each heading, paragraph, or item bound by `{ from: KEY }` to match the value of the frontmatter key `KEY`.
 - <a id="sokf_validation_27"></a>SOKF_VALIDATION_27 [event]: WHEN the validator fixes a tree, the validator SHALL rewrite each setext heading as an ATX heading.

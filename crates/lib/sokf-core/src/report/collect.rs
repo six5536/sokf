@@ -11,7 +11,8 @@ use crate::{Error, Expr, RepoPath, Scope};
 /// `Report` holds the errors, the warnings, and the fixes of a run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
-    /// The errors, which `finish` orders by path, then by line.
+    /// The errors, which `finish` orders by path, then by line, and on one
+    /// line by the rules that raised them.
     pub errors: Vec<Finding>,
     /// The warnings, which `finish` orders as it orders the errors.
     pub warnings: Vec<Finding>,
@@ -23,11 +24,8 @@ pub struct Report {
 
 impl Report {
     /// `push` adds a finding to the errors or to the warnings, according to its
-    /// severity. The report drops the finding's `rule_line`, which the report
-    /// doesn't print and the cache doesn't store, so that a finding read from
-    /// the cache equals the same finding made fresh.
-    pub fn push(&mut self, mut finding: Finding) {
-        finding.rule_line = None;
+    /// severity.
+    pub fn push(&mut self, finding: Finding) {
         match finding.severity {
             super::Severity::Error => self.errors.push(finding),
             super::Severity::Warning => self.warnings.push(finding),
@@ -41,22 +39,30 @@ impl Report {
         }
     }
 
-    /// `finish` orders the findings by path, then by line, removes duplicate
+    /// `finish` orders the findings as `order` does, removes duplicate
     /// findings and fixes, and orders the fixes as CLI-4_AC-6 lists them.
     // sokf-implements: CLI-4_AC-6
-    // sokf-implements: CLI-4_AC-9
     #[must_use]
     pub fn finish(mut self) -> Self {
         for list in [&mut self.errors, &mut self.warnings] {
+            // Two findings that differ only in the line of their rule print
+            // the same line, so the report keeps the one that comes first in
+            // the order of one line. The first sort puts them side by side for
+            // the removal.
             list.sort_by(|a, b| {
-                (&a.path, a.line, &a.message, &a.criterion).cmp(&(
+                (&a.path, a.line, &a.message, &a.criterion, a.rule_line).cmp(&(
                     &b.path,
                     b.line,
                     &b.message,
                     &b.criterion,
+                    b.rule_line,
                 ))
             });
-            list.dedup();
+            list.dedup_by(|b, a| {
+                (&a.path, a.line, &a.message, &a.criterion)
+                    == (&b.path, b.line, &b.message, &b.criterion)
+            });
+            list.sort_by(order);
         }
         // A report holds one warning that the formatter failed, whatever
         // the runs whose outputs it gathers said, and the reason that the
@@ -86,8 +92,7 @@ impl Report {
         }
         self.warnings.retain(|f| !failed(f));
         self.warnings.extend(kept);
-        self.warnings
-            .sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+        self.warnings.sort_by(order);
         self.fixes.sort_by(|a, b| fix_key(a).cmp(&fix_key(b)));
         self.fixes.dedup();
         self
@@ -135,6 +140,26 @@ impl Report {
     }
 }
 
+/// `order` compares two findings as the report orders them: by path, then by
+/// line (CLI-4_AC-9). On one line, the findings that no rule of a schema
+/// raised come first, and the others follow their rules in the schema, by the
+/// line of each rule, each group by message and then by criterion
+/// (CLI-4_AC-119), as tramlines' own command orders them. The order depends on
+/// the findings alone, not on the order in which a run gathers them, so a run
+/// that reads some findings from the cache orders them as a run that makes
+/// them all.
+// sokf-implements: CLI-4_AC-9
+// sokf-implements: CLI-4_AC-119
+pub(crate) fn order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
+    (&a.path, a.line, a.rule_line, &a.message, &a.criterion).cmp(&(
+        &b.path,
+        b.line,
+        b.rule_line,
+        &b.message,
+        &b.criterion,
+    ))
+}
+
 /// `fix_key` returns the sort key of a fix: first its group (moves, then
 /// created files, then rewritten files), then its path.
 fn fix_key(op: &FixOp) -> (u8, &RepoPath) {
@@ -162,9 +187,9 @@ fn file_of(message: &str) -> Option<(&str, &str)> {
 #[derive(Serialize, JsonSchema)]
 #[schemars(title = "sokf validate report")]
 pub struct ValidateReport {
-    /// Every error, ordered by path, then by line.
+    /// Every error, ordered by path, then by line, and on one line by the rules that raised them.
     errors: Vec<FindingJson>,
-    /// Every warning, ordered by path, then by line.
+    /// Every warning, ordered by path, then by line, and on one line by the rules that raised them.
     warnings: Vec<FindingJson>,
     /// The repairs that `--fix` made: the moves first, then the created files, then the rewritten
     /// files, with each group ordered by path. The list is empty when the command runs without `--fix`.
@@ -338,6 +363,25 @@ mod tests {
         );
     }
 
+    // Two findings that differ only in the line of their rule print one
+    // line, and the report keeps the one of no rule, which comes first on
+    // its line.
+    // sokf-tests: CLI-4_AC-119
+    #[test]
+    fn of_two_findings_that_print_alike_the_one_of_no_rule_stays() {
+        let mut r = Report::default();
+        r.push(finding("/k/a.md", Some(3), "x").of_rule(5));
+        r.push(finding("/k/a.md", Some(3), "x"));
+        r.push(finding("/k/a.md", Some(3), "y").of_rule(2));
+        let r = r.finish();
+        let kept: Vec<_> = r
+            .errors
+            .iter()
+            .map(|f| (f.message.as_str(), f.rule_line))
+            .collect();
+        assert_eq!(kept, [("x", None), ("y", Some(2))]);
+    }
+
     #[test]
     fn filter_keeps_findings_in_scope_and_every_fix() {
         let mut r = Report::default();
@@ -364,22 +408,37 @@ mod tests {
     fn arb_finding() -> impl Strategy<Value = Finding> {
         (
             prop::sample::select(vec!["/a.md", "/b/c.md", "/b/a.md", "/z.md"]),
-            prop::option::of(1usize..50),
+            prop::option::of(1usize..5),
             prop::sample::select(vec!["m1", "m2"]),
             any::<bool>(),
+            prop::option::of(1usize..4),
         )
-            .prop_map(|(path, line, msg, warn)| {
+            .prop_map(|(path, line, msg, warn, rule_line)| {
                 let severity = if warn {
                     Severity::Warning
                 } else {
                     Severity::Error
                 };
-                Finding::new(p(path), line, severity, "SOKF_FORMAT_53", msg)
+                Finding {
+                    rule_line,
+                    ..Finding::new(p(path), line, severity, "SOKF_FORMAT_53", msg)
+                }
             })
     }
 
+    /// `printed` returns what the report prints of a finding, which leaves
+    /// out the line of its rule.
+    fn printed(f: &Finding) -> (&RepoPath, Option<usize>, Severity, &str, &str) {
+        (&f.path, f.line, f.severity, &f.criterion, &f.message)
+    }
+
+    // The findings of one line follow the lines of their rules, with the
+    // findings of no rule before them, by message, whatever the order in which
+    // the report gathered them, and two findings that print the same line
+    // count as one.
     // sokf-tests: CLI-4_AC-6
     // sokf-tests: CLI-4_AC-9
+    // sokf-tests: CLI-4_AC-119
     proptest! {
         #![proptest_config(crate::proptest_cases::cases(256))]
 
@@ -397,15 +456,27 @@ mod tests {
             for list in [&r.errors, &r.warnings] {
                 for w in list.windows(2) {
                     prop_assert!((&w[0].path, w[0].line) <= (&w[1].path, w[1].line));
-                    prop_assert_ne!(&w[0], &w[1]);
+                    if (&w[0].path, w[0].line) == (&w[1].path, w[1].line) {
+                        prop_assert!(
+                            (w[0].rule_line, &w[0].message) <= (w[1].rule_line, &w[1].message),
+                            "{:?}",
+                            list
+                        );
+                    }
+                    prop_assert_ne!(printed(&w[0]), printed(&w[1]));
                 }
             }
             prop_assert!(r.errors.iter().all(|f| f.severity == Severity::Error));
             prop_assert!(r.warnings.iter().all(|f| f.severity == Severity::Warning));
-            let mut expected: Vec<_> = findings.clone();
+            let mut expected: Vec<_> = findings.iter().map(printed).collect();
             expected.sort();
             expected.dedup();
             prop_assert_eq!(r.errors.len() + r.warnings.len(), expected.len());
+            let mut reversed = Report::default();
+            reversed.extend(findings.iter().rev().cloned());
+            let reversed = reversed.finish();
+            prop_assert_eq!(&reversed.errors, &r.errors);
+            prop_assert_eq!(&reversed.warnings, &r.warnings);
             prop_assert_eq!(&r.fixes, &vec![
                 FixOp::Moved { from: p("/a.md"), to: p("/c.md") },
                 FixOp::Moved { from: p("/b.md"), to: p("/c.md") },
@@ -441,6 +512,8 @@ mod tests {
                 prop_assert!(e["path"].as_str().unwrap().starts_with('/'));
                 prop_assert!(e.keys().all(|k| k == "path" || k == "line" || k == "message"));
             }
+            // A finding's JSON keeps the line of its rule, so a finding that
+            // the store gives back equals the finding made fresh.
             for f in findings {
                 let back: Finding = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
                 prop_assert_eq!(back, f);

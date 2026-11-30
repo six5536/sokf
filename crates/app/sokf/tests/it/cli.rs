@@ -625,3 +625,25 @@ fn the_report_counts_the_findings_that_fix_repairs() {
     assert_eq!(code, 0, "{again}");
     assert_eq!(again, "0 errors, 0 warnings\n");
 }
+
+// A link by path with a broken fragment draws a finding that `--fix` can't
+// repair, so the report counts it among the errors and prints no line of
+// fixable findings.
+// sokf-tests: CLI-4_AC-30
+#[test]
+fn the_report_counts_no_broken_fragment_of_a_link_by_path() {
+    let f = Fixture::new("clean");
+    let written = "governed by [its schema][sokf:schema-requirement].";
+    let broken = "governed by [its schema][sokf:schema-requirement], in [the main part](/knowledge/req-cli.md#the-_main_-part).";
+    let overview = std::fs::read_to_string(f.path("knowledge/overview.md"))
+        .unwrap()
+        .replace(written, broken);
+    f.write("knowledge/overview.md", &overview);
+    let (stdout, _, code) = f.run(&["--no-cache", "validate"]);
+    assert_eq!(code, 1, "{stdout}");
+    assert!(
+        stdout.contains("(SOKF_FORMAT_71)") && !stdout.contains("(SOKF_FORMAT_60)"),
+        "{stdout}"
+    );
+    assert!(stdout.ends_with("\n1 error, 0 warnings\n"), "{stdout}");
+}

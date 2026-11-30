@@ -206,6 +206,7 @@ pub fn check_document(
                 "SOKF_SCHEMA_17",
                 message,
             )
+            .of_rule(rule.common.line)
             .at(&locator)
         };
         match &rule.keys {
@@ -249,9 +250,11 @@ pub fn check_document(
                         // or at a later one, such as the heading after an
                         // item that declares `key-repeats`; without one, the
                         // first capture of the rule stands for the key. The
-                        // finding names the key as that capture reads it,
-                        // and of two that hold it, the first by line and key,
-                        // in the order of the store.
+                        // finding names the key as that capture reads it.
+                        // Only a heading whose slug is the id can hold the
+                        // anchor beside the capture that the engine places
+                        // it at, and of the two the first by line and key
+                        // stands for it, in the order of the store.
                         let at = all
                             .iter()
                             .filter(|a| a.holds_anchor)

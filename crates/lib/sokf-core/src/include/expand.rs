@@ -567,7 +567,9 @@ fn definition_entries(
     for link in links {
         if let Some(label) = sokf_label(link) {
             labels.push(label);
-        } else if let Some((label, true)) = path_link_label(model, keys, knowledge, path, link) {
+        } else if let Some((label, PathFix::Writes)) =
+            path_link_label(model, keys, knowledge, path, link, links)
+        {
             labels.push(label);
         }
     }
@@ -607,21 +609,71 @@ fn definition_entries(
     Some(entries)
 }
 
+/// `PathFix` says whether `--fix` rewrites a path link by its label, and why
+/// not when it doesn't.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathFix {
+    /// `--fix` writes the label (`SOKF_VALIDATION_24`).
+    Writes,
+    /// The link has a title, which no link by label can keep
+    /// (`SOKF_VALIDATION_67`).
+    Title,
+    /// The destination that tramlines-md gives the link isn't the
+    /// destination as written, such as when a title holds `](` or the path
+    /// holds an escape or a query, or another link on its lines holds the
+    /// same destination, so a rewrite could change text that it must keep.
+    Unread,
+    /// The link is reference-style, its destination isn't on one line, or
+    /// its label doesn't resolve.
+    ByHand,
+}
+
+/// `read_inline` tells whether the destination that tramlines-md gives an
+/// inline link is exactly the link's destination, and whether a title
+/// follows it. tramlines-md cuts the destination at the link's last `](`,
+/// which can lie inside a title. It returns `None` for a link with no
+/// inline destination or none that sokf can spell.
+fn read_inline(link: &Link) -> Option<PathFix> {
+    let (written, fragment) = match &link.target {
+        markdown::LinkTarget::Repo { path, fragment, .. } => (path.as_str(), fragment.as_deref()),
+        markdown::LinkTarget::Relative { target, fragment } => {
+            (target.as_str(), fragment.as_deref())
+        }
+        markdown::LinkTarget::Url(url) => (url.as_str(), None),
+        markdown::LinkTarget::Anchor(anchor) => ("", Some(anchor.as_str())),
+        _ => return None,
+    };
+    let (dest, title) = markdown::inline_parts(link.inline.as_deref()?);
+    let exact = match fragment {
+        Some(fragment) => dest.strip_prefix(written) == Some(&format!("#{fragment}")),
+        None => dest == written,
+    };
+    Some(match (exact, title) {
+        (false, _) => PathFix::Unread,
+        (true, true) => PathFix::Title,
+        (true, false) => PathFix::Writes,
+    })
+}
+
 /// `path_link_label` returns the canonical label of a path link in `path`,
-/// when the link points to a document or an asset of any store. When the
-/// fragment is the text of a key, the label uses the key's slug instead. It
-/// also returns whether `--fix` writes the label. `--fix` writes the label of
-/// an inline link when the label resolves (`SOKF_VALIDATION_24`). It returns `None` for a
-/// link to any other file, for a link that ends with `/`, which names only a
-/// directory (`SOKF_FORMAT_157`), and for an image link whose target is not an
-/// asset.
+/// one of `links`, when the link points to a document or an asset of any
+/// store. When the fragment is the text of a key, the label uses the key's
+/// slug instead. It also returns whether `--fix` writes the label, which it
+/// does for an inline link whose label resolves, whose destination
+/// tramlines-md reads as written, and which has no title. The rewrite
+/// replaces the destination wherever it lies on the link's lines, so it
+/// also needs no other link on those lines to hold the destination. It
+/// returns `None` for a link to any other file, for a link that ends with
+/// `/`, which names only a directory (`SOKF_FORMAT_157`), and for an image
+/// link whose target is not an asset.
 pub fn path_link_label(
     model: &Model,
     keys: &KeyIndex,
     knowledge: usize,
     path: &RepoPath,
     link: &Link,
-) -> Option<(String, bool)> {
+    links: &[Link],
+) -> Option<(String, PathFix)> {
     let (target, fragment) = match &link.target {
         markdown::LinkTarget::Repo {
             path,
@@ -650,7 +702,33 @@ pub fn path_link_label(
         }
         (Err(_), _) => (label, false),
     };
-    Some((label, resolves && link.inline.is_some()))
+    let (first, last) = link.lines();
+    let shares_lines = |other: &Link| {
+        let (from, to) = other.lines();
+        from <= last && first <= to
+    };
+    // sokf-implements: SOKF_VALIDATION_67
+    let fix = match read_inline(link) {
+        None => PathFix::ByHand,
+        Some(PathFix::Writes) if !resolves => PathFix::ByHand,
+        // The rewrite would also change another link on the link's lines
+        // whose inline text holds the same destination, such as in a title.
+        Some(PathFix::Writes)
+            if links.iter().any(|other| {
+                shares_lines(other)
+                    && other.inline != link.inline
+                    && other
+                        .inline
+                        .as_deref()
+                        .zip(link.inline.as_deref())
+                        .is_some_and(|(theirs, ours)| theirs.contains(ours))
+            }) =>
+        {
+            PathFix::Unread
+        }
+        Some(fix) => fix,
+    };
+    Some((label, fix))
 }
 
 /// `requalify` returns `body`, the expanded body of a document of the store

@@ -582,11 +582,10 @@ fn a_part_in_the_layout_of_oxfmt_or_of_sokf_0_9_is_current() {
     tree.write("AGENTS.md", "# Demo\n");
     install(&tree, None, false).unwrap();
     // sokf writes the block and the skill as oxfmt 0.77.0 lays them out, so
-    // they take the layout that sokf 0.9.0 wrote, before oxfmt laid them out
-    // again: no blank line before the list or before the closing marker, and
-    // none before the item that follows an item with a second paragraph, in
-    // a list that is loose already. The settings take oxfmt's change: a
-    // short array on one line.
+    // the block takes the layout that sokf 0.9.0 wrote, before oxfmt laid it
+    // out again: no blank line before the list or before the closing marker.
+    // The skill takes another formatter's emphasis, `*` in place of oxfmt's
+    // `_`. The settings take oxfmt's change: a short array on one line.
     let written = tree.read("AGENTS.md");
     let agents = written
         .replace("stores:\n\n- ", "stores:\n- ")
@@ -594,11 +593,19 @@ fn a_part_in_the_layout_of_oxfmt_or_of_sokf_0_9_is_current() {
     assert_eq!(agents.len() + 2, written.len(), "{written}");
     tree.write("AGENTS.md", &agents);
     let skill = tree.read(".claude/skills/sokf/SKILL.md");
-    let second = skill
-        .find("\n\n  ")
-        .expect("an item with a second paragraph");
-    let next = second + skill[second..].find("\n\n- ").expect("an item after it");
-    let relaid = format!("{}{}", &skill[..next], &skill[next + 1..]);
+    let open = skill.find(" _").expect("an emphasis") + 1;
+    let close = open
+        + 1
+        + skill[open + 1..]
+            .find('_')
+            .expect("the end of the emphasis");
+    let relaid = format!(
+        "{}*{}*{}",
+        &skill[..open],
+        &skill[open + 1..close],
+        &skill[close + 1..]
+    );
+    assert_ne!(relaid, skill);
     tree.write(".claude/skills/sokf/SKILL.md", &relaid);
     let settings = tree.read(".claude/settings.json");
     let one_line = settings.replace("[\n      \"Bash(sokf *)\"\n    ]", "[\"Bash(sokf *)\"]");

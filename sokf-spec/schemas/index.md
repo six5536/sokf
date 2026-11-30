@@ -8,8 +8,8 @@
 
 <!-- sokf:links -->
 
-[sokf:schema-changelog]: /sokf-spec/schemas/changelog.md
-[sokf:schema-grammar]: /sokf-spec/schemas/grammar.md
-[sokf:schema-sokf-format-specification]: /sokf-spec/schemas/sokf-format-specification.md
-[sokf:schema-sokf-schema-specification]: /sokf-spec/schemas/sokf-schema-specification.md
-[sokf:schema-sokf-validation-specification]: /sokf-spec/schemas/sokf-validation-specification.md
+[sokf:schema-changelog]: /sokf-spec/schemas/changelog.schema.md
+[sokf:schema-grammar]: /sokf-spec/schemas/grammar.schema.md
+[sokf:schema-sokf-format-specification]: /sokf-spec/schemas/sokf-format-specification.schema.md
+[sokf:schema-sokf-schema-specification]: /sokf-spec/schemas/sokf-schema-specification.schema.md
+[sokf:schema-sokf-validation-specification]: /sokf-spec/schemas/sokf-validation-specification.schema.md

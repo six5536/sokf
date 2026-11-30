@@ -15,7 +15,7 @@ use crate::{
     Compiled, Expected, Finding, LineEnding, Located, Locator, Model, RepoPath, Result, Scope,
     check::{self, Ctx, DocView, LabelRepair, Placement, Repair},
     grammar::{SokfSchema, States},
-    graph::{Target, resolve_to},
+    graph::resolve_to,
     include::{self, DefinitionEntry, render_definitions},
     index,
     markdown::{Body, IncludeTarget, LinkTarget, sokf_label},
@@ -337,7 +337,8 @@ fn plan_moves(
 ///   `](#user)`, and `]: #User` to `]: #user`.
 /// - `--fix` respells a `sokf:` label with its canonical store prefix.
 /// - `--fix` respells a path link to a document or an asset of any store as
-///   its canonical label: `](/k/a.md#x)` to `][sokf:a#x]`.
+///   its canonical label: `](/k/a.md#x)` to `][sokf:a#x]`, unless the link
+///   has a title, which no link by label can keep (`SOKF_VALIDATION_67`).
 /// - `--fix` respells the `to` of a `links` entry as its canonical id.
 /// - `--fix` respells an include marker with its canonical target, which
 ///   identifies an asset by its sidecar's id rather than by its path.
@@ -355,8 +356,8 @@ fn reference_renames(view: DocView<'_>, ctx: &Ctx<'_>) -> Vec<Rename> {
 }
 
 /// `link_renames` adds to `out` each link of the body of `view` that
-/// `--fix` respells: a `sokf:` label, a path link, and a fragment that
-/// refers to a key by its text.
+/// `--fix` respells: a `sokf:` label, a path link without a title, and a
+/// fragment that refers to a key by its text.
 fn link_renames(out: &mut Vec<Rename>, view: DocView<'_>, ctx: &Ctx<'_>) {
     for link in &view.body.links {
         match &link.target {
@@ -384,14 +385,51 @@ fn link_renames(out: &mut Vec<Rename>, view: DocView<'_>, ctx: &Ctx<'_>) {
                 }
             }
             LinkTarget::Repo { .. } | LinkTarget::Relative { .. } => {
-                let Some((label, true)) = ctx.knowledge.and_then(|k| {
-                    include::path_link_label(ctx.model, ctx.keys, k, view.path, link)
+                let Some((label, include::PathFix::Writes)) = ctx.knowledge.and_then(|k| {
+                    include::path_link_label(
+                        ctx.model,
+                        ctx.keys,
+                        k,
+                        view.path,
+                        link,
+                        &view.body.links,
+                    )
                 }) else {
                     continue;
                 };
                 let Some(written) = &link.inline else {
                     continue;
                 };
+                // The rename replaces each copy of the destination outside a
+                // code span on the link's lines, read without their generated
+                // anchors, as tramlines-md reads them, so it goes ahead only when
+                // each copy is a link that it rewrites, and none lies in other
+                // text, such as an escaped bracket or an attribute
+                // (SOKF_VALIDATION_67).
+                let (first, last) = link.lines();
+                let on_lines = |from: usize, to: usize| from <= last && first <= to;
+                let copies: usize = (first..=last)
+                    .zip(view.text.lines().skip(first - 1))
+                    .map(|(n, line)| {
+                        view.body
+                            .clean_line(n, line)
+                            .match_indices(written.as_str())
+                            .filter(|&(pos, _)| !view.body.in_code_span(n, pos))
+                            .count()
+                    })
+                    .sum();
+                let rewritten = view
+                    .body
+                    .links
+                    .iter()
+                    .filter(|other| {
+                        let (from, to) = other.lines();
+                        on_lines(from, to) && other.inline.as_ref() == Some(written)
+                    })
+                    .count();
+                if copies > rewritten {
+                    continue;
+                }
                 out.push((Some(link.lines()), written.clone(), format!("][{label}]")));
             }
             LinkTarget::Anchor(fragment) => {
@@ -412,7 +450,8 @@ fn link_renames(out: &mut Vec<Rename>, view: DocView<'_>, ctx: &Ctx<'_>) {
 }
 
 /// `links_entry_renames` adds to `out` the `to` of each `links` entry of
-/// `view` that `--fix` respells as its canonical id.
+/// `view` that `--fix` respells as its canonical id: the id of the document,
+/// or of the asset's sidecar, that it names.
 fn links_entry_renames(out: &mut Vec<Rename>, view: DocView<'_>, ctx: &Ctx<'_>) {
     let (Some(k), Some(core)) = (ctx.knowledge, view.core) else {
         return;
@@ -428,19 +467,33 @@ fn links_entry_renames(out: &mut Vec<Rename>, view: DocView<'_>, ctx: &Ctx<'_>) 
             .map_or(view.body_line.saturating_sub(1), |next| next - 1)
     };
     for entry in &core.links {
-        if let Some(Target::Document { id, knowledge, .. }) = resolve_to(ctx.model, k, &entry.to)
-            && let Some(canonical) = ctx.model.canonical_include(k, knowledge, &id, None)
-            && canonical != entry.to
+        let Some(canonical) = resolve_to(ctx.model, k, &entry.to)
+            .and_then(|target| check::canonical_to(ctx, k, &target))
+            .filter(|canonical| *canonical != entry.to)
+        else {
+            continue;
+        };
+        // The value can be written plain, in double quotes, or in single
+        // quotes, so the plan tries each spelling. It rewrites only a `to`
+        // on a line of its own, whose value ends the line, because a longer
+        // value can start with the same text, as a sidecar's path starts
+        // with its asset's.
+        let spellings = [
+            entry.to.clone(),
+            format!("\"{}\"", entry.to),
+            format!("'{}'", entry.to),
+        ];
+        let lines = view.text.lines().enumerate();
+        for (i, raw) in lines
+            .take(last_of(entry.line))
+            .skip(entry.line.saturating_sub(1))
         {
-            // The value can be written plain, in double quotes, or in
-            // single quotes, so the plan tries each spelling.
-            for written in [
-                entry.to.clone(),
-                format!("\"{}\"", entry.to),
-                format!("'{}'", entry.to),
-            ] {
+            let item = raw.trim_start();
+            let value = item.strip_prefix("- ").unwrap_or(item).trim_end();
+            let value = value.split_once(" #").map_or(value, |(v, _)| v.trim_end());
+            if let Some(written) = spellings.iter().find(|w| value == format!("to: {w}")) {
                 out.push((
-                    Some((entry.line, last_of(entry.line))),
+                    Some((i + 1, i + 1)),
                     format!("to: {written}"),
                     format!("to: {canonical}"),
                 ));

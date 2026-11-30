@@ -7,6 +7,7 @@ use super::{Citations, Ctx, DocView, deprecated::Citer};
 use crate::{
     Finding, RepoPath,
     graph::{Target, resolve_to},
+    include::PathFix,
     markdown::{Link, LinkTarget, is_url, sokf_label},
     model::{
         CoreFields,
@@ -78,8 +79,8 @@ pub fn check_document(doc: DocView<'_>, ctx: &Ctx<'_>, citations: &mut Citations
         {
             citations.add(target_path.clone(), citer.declare(entry.line));
         }
-        // An entry must refer to a document by its canonical id, not by a path or
-        // by an id with a longer store prefix.
+        // An entry must refer to a document or an asset by its canonical id, not
+        // by a path or by an id with a longer store prefix.
         if let Some(canonical) = canonical_to(ctx, k, &target)
             && canonical != entry.to
         {
@@ -203,30 +204,36 @@ fn unresolved_entry(ctx: &Ctx<'_>, k: usize, to: &str) -> (String, &'static str)
 }
 
 /// `mirrored` returns whether a body link of a document of the store `k`
-/// refers to `target`, and so mirrors a `links` entry that resolves to it.
+/// refers to `target`, and so mirrors a `links` entry that resolves to it. A
+/// sidecar and its asset are one target, so a link to either one mirrors an
+/// entry that names either one. A relative link mirrors only a file or a
+/// sidecar, as both spellings of an entry to an asset must give one answer.
+// sokf-implements: FORMAT-2_AC-9
 fn mirrored(doc: DocView<'_>, ctx: &Ctx<'_>, k: usize, target: &Target) -> bool {
-    doc.body.links.iter().any(|l| match (&l.target, target) {
+    let (target_path, twin) = match target {
+        Target::Document { path, .. } => {
+            (path, ctx.model.asset_of(path).map(|(_, a)| a.path.clone()))
+        }
+        Target::File(path) => (
+            path,
+            ctx.model
+                .asset_at(path)
+                .filter(|(_, a)| a.has_sidecar)
+                .map(|(_, a)| a.sidecar_path()),
+        ),
+    };
+    let names = |p: &RepoPath| p == target_path || twin.as_ref() == Some(p);
+    let relative_mirrors = matches!(target, Target::File(_)) || twin.is_some();
+    doc.body.links.iter().any(|l| match &l.target {
         // A bare key does not identify a document, so it cannot mirror a `links` entry.
-        (
-            LinkTarget::Host(rest),
-            Target::Document {
-                path: target_path, ..
-            },
-        ) => {
+        LinkTarget::Host(rest) => {
             let label = Label::parse(rest);
             label.id.is_some()
-                && keys::resolve(ctx.model, ctx.keys, k, label)
-                    .is_ok_and(|r| &r.path == target_path)
+                && keys::resolve(ctx.model, ctx.keys, k, label).is_ok_and(|r| names(&r.path))
         }
-        (
-            LinkTarget::Repo { path, .. },
-            Target::Document {
-                path: target_path, ..
-            }
-            | Target::File(target_path),
-        ) => path == target_path,
-        (LinkTarget::Relative { target: rel, .. }, Target::File(target_path)) => {
-            doc.path.resolve_relative(rel).as_ref() == Some(target_path)
+        LinkTarget::Repo { path, .. } => names(path),
+        LinkTarget::Relative { target: rel, .. } => {
+            relative_mirrors && doc.path.resolve_relative(rel).is_some_and(|p| names(&p))
         }
         _ => false,
     })
@@ -407,27 +414,34 @@ fn check_label(
 /// of a heading, such as a key `foo-1` beside a second heading `Foo`. The
 /// engine compares a key with the plain slug of each heading (`TLMD_101`),
 /// and the suffix is the host's rule, which sokf models (`SOKF_FORMAT_155`).
+/// The clash is between one slug and one heading, so a key that the document
+/// captures on several lines is reported once, at the capture that
+/// `KeyIndex::anchor_capture` chooses.
 // sokf-implements: SOKF_FORMAT_68
+// sokf-implements: EXT-5_AC-5
 fn suffix_clashes(doc: DocView<'_>, ctx: &Ctx<'_>, findings: &mut Vec<Finding>) {
-    let suffixed = crate::markdown::suffixed_headings(doc.body);
-    if suffixed.is_empty() {
-        return;
-    }
-    for entry in ctx.keys.of_document(doc.path) {
-        let key_slug = entry.id.clone();
-        for (line, slug) in &suffixed {
-            if *line != entry.line && *slug == key_slug {
-                findings.push(Finding::error(
-                    doc.path.clone(),
-                    Some(entry.line),
-                    "SOKF_FORMAT_68",
-                    format!(
-                        "key `{}` has the slug `{slug}` of the heading at line {line}; keys and headings share one namespace",
-                        entry.key
-                    ),
-                ));
-            }
+    for (line, slug) in crate::markdown::suffixed_headings(doc.body) {
+        // A heading that captures the key is the key's own heading.
+        if ctx
+            .keys
+            .captures_of(doc.path, &slug)
+            .iter()
+            .any(|c| c.heading_slug.is_some() && c.line == line)
+        {
+            continue;
         }
+        let Some(at) = ctx.keys.anchor_capture(doc.path, &slug) else {
+            continue;
+        };
+        findings.push(Finding::error(
+            doc.path.clone(),
+            Some(at.line),
+            "SOKF_FORMAT_68",
+            format!(
+                "key `{}` has the slug `{slug}` of the heading at line {line}; keys and headings share one namespace",
+                at.key
+            ),
+        ));
     }
 }
 
@@ -449,19 +463,42 @@ fn unresolved_key(u: &Unresolved, label: Label<'_>) -> &'static str {
 }
 
 /// `canonical_to` returns the canonical `to` of a `links` entry that refers to
-/// a document: its id, with the shortest store prefix that identifies it
-/// (`SOKF_FORMAT_65`).
-fn canonical_to(ctx: &Ctx<'_>, citing: usize, target: &Target) -> Option<String> {
-    let Target::Document { id, knowledge, .. } = target else {
-        return None;
+/// a document or an asset: the id of the document or of the asset's sidecar,
+/// with the shortest store prefix that identifies it (`SOKF_FORMAT_65`). It
+/// returns `None` when that id resolves to no document or to another one, such
+/// as an id that two documents share, so that `--fix` never turns an entry
+/// that resolves into one that doesn't.
+pub(crate) fn canonical_to(ctx: &Ctx<'_>, citing: usize, target: &Target) -> Option<String> {
+    let (canonical, document) = match target {
+        Target::Document {
+            id,
+            knowledge,
+            path,
+        } => (
+            ctx.model.canonical_include(citing, *knowledge, id, None)?,
+            path.clone(),
+        ),
+        Target::File(path) => {
+            let (_, asset) = ctx.model.asset_at(path)?;
+            (
+                super::asset_include(ctx.model, citing, path, None)?,
+                asset.sidecar_path(),
+            )
+        }
     };
-    ctx.model.canonical_include(citing, *knowledge, id, None)
+    matches!(
+        resolve_to(ctx.model, citing, &canonical),
+        Some(Target::Document { path, .. }) if path == document
+    )
+    .then_some(canonical)
 }
 
 /// `check_path` checks a path link or image. A link to a document or an asset
 /// of any store must use its canonical `sokf:` label instead, which `--fix`
-/// writes when it can (`SOKF_FORMAT_60`). A link to any other file must point to
-/// a file or a directory that exists, or that a document plans.
+/// writes when it can (`SOKF_FORMAT_60`). A link whose label doesn't resolve,
+/// such as one whose fragment names nothing in its target, draws the finding
+/// of that label instead (`SOKF_FORMAT_71`). A link to any other file must
+/// point to a file or a directory that exists, or that a document plans.
 fn check_path(
     target: &RepoPath,
     link: &Link,
@@ -474,21 +511,57 @@ fn check_path(
     } else {
         "the link"
     };
-    let named = ctx
-        .knowledge
-        .and_then(|k| crate::include::path_link_label(ctx.model, ctx.keys, k, doc.path, link));
-    if let Some((label, _)) = named {
+    let named = ctx.knowledge.and_then(|k| {
+        crate::include::path_link_label(ctx.model, ctx.keys, k, doc.path, link, &doc.body.links)
+            .map(|named| (k, named))
+    });
+    if let Some((k, (label, fix))) = named {
+        // A fragment that names nothing in the target is the mistake to
+        // settle first, and `--fix` writes the label only once it resolves
+        // (SOKF_FORMAT_71).
+        if let Some(parts) = crate::markdown::label_parts(&label)
+            && let (Err(u), _) = keys::resolve_slugged(ctx.model, ctx.keys, k, parts)
+        {
+            let message = match (&u, parts.fragment) {
+                (Unresolved::NoFragment, Some(fragment)) => format!(
+                    "{what} refers to the fragment `#{fragment}` of `{target}`, which is neither a captured key nor a heading"
+                ),
+                _ => format!("{what} refers to `{target}`: {}", u.message(&label)),
+            };
+            fail_at(
+                findings,
+                doc.path,
+                link.line,
+                message,
+                unresolved_key(&u, parts),
+            );
+            return;
+        }
         let kind = if ctx.model.asset_at(target).is_some() {
             "the asset"
         } else {
             "the document"
+        };
+        // The finding of a link that `--fix` declines says so, and
+        // `report::fixable` reads its words (CLI-4_AC-30).
+        let by_hand = match fix {
+            PathFix::Writes => String::new(),
+            PathFix::Title => format!("{}would drop {what}'s title", crate::report::BY_HAND),
+            PathFix::Unread => format!(
+                "{}can't be sure to rewrite only {what}'s destination on its line",
+                crate::report::BY_HAND
+            ),
+            PathFix::ByHand => format!(
+                "{}rewrites only an inline link whose target lies on one line",
+                crate::report::BY_HAND
+            ),
         };
         findings.push(Finding::error(
             doc.path.clone(),
             Some(link.line),
             "SOKF_FORMAT_60",
             format!(
-                "{what} refers to {kind} `{target}` by path. Refer to it by id as `[text][{label}]`"
+                "{what} refers to {kind} `{target}` by path. Refer to it by id as `[text][{label}]`{by_hand}"
             ),
         ));
         return;

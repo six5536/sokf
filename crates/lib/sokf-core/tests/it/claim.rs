@@ -469,7 +469,9 @@ fn a_position_that_must_claim_takes_the_rest_of_the_run() {
     let tree = TempTree::fixture("clean");
     // No paragraph after the lead is a claim, so the required position
     // takes the rest of the run and reports each paragraph, and its `max`,
-    // which decides no extent, reports the count.
+    // which decides no extent, reports the count. The count comes first on
+    // its line, because the rule of the block stands in the schema before
+    // the rule of its paragraphs.
     bounded(
         &tree,
         "no-claim",
@@ -479,8 +481,8 @@ fn a_position_that_must_claim_takes_the_rest_of_the_run() {
     assert_eq!(
         messages(&report, "no-claim"),
         vec![
-            "11: `NEITHER two.` does not match `^CLAIM `; a paragraph of this kind reads `CLAIM one` (schema schema-bounded, section \"<title>\" block 2)".to_string(),
             "11: the prose block allows at most 1 paragraph; it has 2. When at the limit: Write another claim in a document of its own. (schema schema-bounded, section \"<title>\" block 2)".to_string(),
+            "11: `NEITHER two.` does not match `^CLAIM `; a paragraph of this kind reads `CLAIM one` (schema schema-bounded, section \"<title>\" block 2)".to_string(),
             "13: `NEITHER three.` does not match `^CLAIM `; a paragraph of this kind reads `CLAIM one` (schema schema-bounded, section \"<title>\" block 2)".to_string(),
         ],
         "{}",

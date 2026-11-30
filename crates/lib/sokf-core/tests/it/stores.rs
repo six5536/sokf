@@ -270,6 +270,155 @@ fn a_path_pattern_reads_an_asset_include_by_its_assets_path() {
     );
 }
 
+// A `links` entry that names an asset by its path is not canonical, in the
+// asset's own store or in another one. The finding gives the id of the
+// asset's sidecar, with the shortest store prefix, and `--fix` writes it, after
+// which a second run fixes nothing.
+// sokf-tests: SOKF_FORMAT_65
+// sokf-tests: SOKF_VALIDATION_24
+// sokf-tests: FORMAT-2_AC-9
+#[test]
+fn a_links_entry_to_an_assets_path_is_respelled_as_its_sidecars_id() {
+    let tree = page_including("rates");
+    tree.write(
+        "other/note.md",
+        "---\ntype: Note\nid: note\nlinks:\n  - rel: references\n    to: /other/data/rates.csv\n---\n\n# Note\n\nMilk at [the day's rate][sokf:rates].\n",
+    );
+    let overview = tree.read("knowledge/overview.md").replace(
+        "    to: req-cli\n",
+        "    to: req-cli\n  - rel: references\n    to: \"/other/data/rates.csv\"\n",
+    );
+    tree.write(
+        "knowledge/overview.md",
+        &overview.replace(
+            "The CLI requirement is",
+            "Milk costs [the day's rate][sokf:other:rates]. The CLI requirement is",
+        ),
+    );
+    for (path, expected) in [
+        (
+            "/other/note.md",
+            "write the `links` entry `to: /other/data/rates.csv` as `to: rates`",
+        ),
+        (
+            "/knowledge/overview.md",
+            "write the `links` entry `to: /other/data/rates.csv` as `to: other:rates`",
+        ),
+    ] {
+        // The body's label names the sidecar, whose content is the asset, so
+        // it mirrors the entry before the fix as well as after it.
+        let before = errors_on(&tree, false, path);
+        assert!(
+            before.iter().any(|m| m == expected),
+            "{expected}\n{before:#?}"
+        );
+        assert!(
+            !before.iter().any(|m| m.contains("mirrors it")),
+            "{before:#?}"
+        );
+    }
+    tree.validate(true, CacheMode::Off);
+    for path in ["/other/note.md", "/knowledge/overview.md"] {
+        let after = errors_on(&tree, false, path);
+        assert!(after.is_empty(), "{path}: {after:?}");
+    }
+    assert!(tree.read("other/note.md").contains("    to: rates\n"));
+    assert!(
+        tree.read("knowledge/overview.md")
+            .contains("    to: other:rates\n")
+    );
+    let fixed = tree.files();
+    tree.validate(true, CacheMode::Off);
+    assert_eq!(tree.files(), fixed);
+
+    // With the cache on, a run after a change to the note alone still finds
+    // the sidecar's id, and `--fix` writes it.
+    let cached = page_including("rates");
+    let note = |links: &str| {
+        format!(
+            "---\ntype: Note\nid: note\n{links}---\n\n# Note\n\nMilk at [the day's rate][sokf:rates].\n"
+        )
+    };
+    cached.write("other/note.md", &note(""));
+    cached.validate(true, CacheMode::On);
+    cached.write(
+        "other/note.md",
+        &note("links:\n  - rel: references\n    to: /other/data/rates.csv\n"),
+    );
+    let found = cached.validate(false, CacheMode::On);
+    let on_note: Vec<String> = found
+        .errors
+        .iter()
+        .filter(|f| f.path.as_str() == "/other/note.md")
+        .map(|f| said(&f.message))
+        .collect();
+    assert!(
+        on_note
+            .iter()
+            .any(|m| m == "write the `links` entry `to: /other/data/rates.csv` as `to: rates`"),
+        "{on_note:#?}"
+    );
+    cached.validate(true, CacheMode::On);
+    assert!(cached.read("other/note.md").contains("    to: rates\n"));
+}
+
+// A body link that `--fix` leaves as a path, such as a link to an asset with
+// a fragment or a reference-style link to the sidecar, mirrors the entry as
+// well once `--fix` respells the entry as the sidecar's id. When the id is
+// one that another document shares, it would resolve to neither, so an entry
+// to the asset or to either document keeps its path.
+// sokf-tests: SOKF_FORMAT_65
+// sokf-tests: SOKF_FORMAT_75
+// sokf-tests: FORMAT-2_AC-9
+#[test]
+fn a_links_entry_to_an_asset_keeps_its_mirror_and_its_target() {
+    let note = |links: &str, body: &str| {
+        format!("---\ntype: Note\nid: note\nlinks:\n{links}---\n\n# Note\n\n{body}\n")
+    };
+    let to_asset = "  - rel: references\n    to: /other/data/rates.csv\n";
+    // The entry's note quotes a longer path that starts with the asset's, and
+    // the fix leaves it as written.
+    let quoted = "    note: \"Its sidecar moved to: /other/data/rates.csv.md.\"\n";
+    for body in [
+        "Milk at [the day's rate](/other/data/rates.csv#row-2).",
+        "Milk at [the day's rate][r].\n\n[r]: data/rates.csv.md",
+    ] {
+        let tree = page_including("rates");
+        tree.write("other/note.md", &note(&format!("{to_asset}{quoted}"), body));
+        tree.validate(true, CacheMode::Off);
+        let got = errors_on(&tree, false, "/other/note.md");
+        assert!(!got.iter().any(|m| m.contains("mirrors it")), "{got:#?}");
+        let written = tree.read("other/note.md");
+        assert!(
+            written.contains(&format!("    to: rates\n{quoted}")),
+            "{written}"
+        );
+    }
+
+    let shared = page_including("rates");
+    shared.write(
+        "other/note.md",
+        &note(
+            &format!("{to_asset}  - rel: references\n    to: /other/rates.md\n"),
+            "Milk.",
+        ),
+    );
+    shared.write(
+        "other/rates.md",
+        "---\ntype: Note\nid: rates\n---\n\n# Note\n\nMilk.\n",
+    );
+    shared.validate(true, CacheMode::Off);
+    let got = errors_on(&shared, false, "/other/note.md");
+    assert!(
+        !got.iter().any(|m| m.starts_with("write the `links` entry")),
+        "{got:#?}"
+    );
+    let written = shared.read("other/note.md");
+    for path in ["/other/data/rates.csv", "/other/rates.md"] {
+        assert!(written.contains(&format!("    to: {path}\n")), "{written}");
+    }
+}
+
 // A qualified label makes an edge between documents of the two stores. The
 // commands accept every form of a reference, including a key alone.
 // sokf-tests: CLI-8_AC-9
@@ -481,20 +630,22 @@ title: Page example
 }
 
 // `--fix` respells a reference whatever form it is written in: a quoted
-// `to`, an inline link with a title, and a path with a fragment. When the
+// `to`, a path with a fragment, and a path between `<` and `>`. When the
 // fragment of a path is the key's text, `--fix` writes the fragment as the
 // key's slug. Validation reports a link that takes its path from a reference
-// definition, with a message that leaves the repair to the writer. `--fix`
-// leaves that link and the definition block as they are. A second
-// `--fix` rewrites nothing.
+// definition, and an inline link with a title, each with a message that
+// leaves the repair to the writer, because a link by label can't keep the
+// title. `--fix` leaves those links and the definition block as they are. A
+// second `--fix` rewrites nothing.
 // sokf-tests: SOKF_VALIDATION_24
+// sokf-tests: SOKF_VALIDATION_67
 // sokf-tests: SOKF_VALIDATION_32
 // sokf-tests: SOKF_VALIDATION_37
 #[test]
 fn fix_respells_what_is_written_and_nothing_else() {
     let tree = two_stores(
         "links:\n  - rel: references\n    to: \"/knowledge/overview.md\"\nsources:\n  - id: fn\n    resource: /knowledge/overview.md\n",
-        "The [overview](/knowledge/overview.md \"Overview\"), [the story](/knowledge/req-cli.md#CLI-1) and [the req][d].[^fn] ![Not an image](/knowledge/overview.md)\n\n[d]: /knowledge/req-cli.md\n\n[^fn]: Read [the\n    overview](/knowledge/overview.md).",
+        "The [overview](/knowledge/overview.md \"Overview\"), [the spec](</knowledge/req-cli.md> 'The spec'), [the story](/knowledge/req-cli.md#CLI-1), [again](</knowledge/req-cli.md#cli-1>) and [the req][d].[^fn] ![Not an image](/knowledge/overview.md)\n\n[d]: /knowledge/req-cli.md\n\n[^fn]: Read [the\n    overview](/knowledge/overview.md).",
     );
     let before = errors_on(&tree, false, "/other/note.md");
     assert!(
@@ -503,17 +654,23 @@ fn fix_respells_what_is_written_and_nothing_else() {
         "{before:#?}"
     );
     let after = errors_on(&tree, true, "/other/note.md");
-    assert!(
-        after.iter().any(|m| m
-            == "the link refers to the document `/knowledge/req-cli.md` by path. Refer to it by id as `[text][sokf:fixture:req-cli]`"),
-        "{after:#?}"
-    );
+    for expected in [
+        "the link refers to the document `/knowledge/req-cli.md` by path. Refer to it by id as `[text][sokf:fixture:req-cli]`, by hand, because `--fix` rewrites only an inline link whose target lies on one line",
+        "the link refers to the document `/knowledge/overview.md` by path. Refer to it by id as `[text][sokf:fixture:overview]`, by hand, because `--fix` would drop the link's title",
+        "the link refers to the document `/knowledge/req-cli.md` by path. Refer to it by id as `[text][sokf:fixture:req-cli]`, by hand, because `--fix` would drop the link's title",
+    ] {
+        assert!(
+            after.iter().any(|m| m == expected),
+            "{expected}\n{after:#?}"
+        );
+    }
     let note = tree.read("other/note.md");
     for written in [
         "    to: fixture:overview\n",
         // An image that points to a document is not an image of an asset,
         // and keeps its path.
-        "The [overview][sokf:fixture:overview], [the story][sokf:fixture:req-cli#cli-1] and [the req][d].[^fn] ![Not an image](/knowledge/overview.md)",
+        // A link with a title keeps it, and so stays as written.
+        "The [overview](/knowledge/overview.md \"Overview\"), [the spec](</knowledge/req-cli.md> 'The spec'), [the story][sokf:fixture:req-cli#cli-1], [again][sokf:fixture:req-cli#cli-1] and [the req][d].[^fn] ![Not an image](/knowledge/overview.md)",
         // A link inside a footnote, which is not a unit of any block, is
         // respelled even when it wraps onto its next line.
         "[^fn]: Read [the\n    overview][sokf:fixture:overview].",
@@ -522,6 +679,133 @@ fn fix_respells_what_is_written_and_nothing_else() {
         assert!(note.contains(written), "{written}\n{note}");
     }
     assert!(!note.contains("[sokf:fixture:req-cli]:"), "{note}");
+    // The link that `--fix` leaves draws no line of fixable findings
+    // (CLI-4_AC-30).
+    assert_eq!(
+        sokf_core::report_fixable_line(&tree.validate(false, CacheMode::Off), false),
+        None
+    );
+    assert_eq!(
+        tree.validate(true, CacheMode::Off).fixes,
+        [] as [sokf_core::FixOp; 0]
+    );
+}
+
+// A link by path, absolute or relative, whose fragment names no key,
+// heading, or kept anchor of its target draws the finding of a broken
+// fragment, which names the fragment and the target's path from the
+// repository root, in place of the finding of a link by path, which `--fix`
+// can't repair while the fragment is broken. `--fix` leaves both links as
+// they are, and fixes nothing.
+// sokf-tests: SOKF_FORMAT_71
+#[test]
+fn a_broken_fragment_of_a_path_is_reported() {
+    let body = "See [the main part](/knowledge/req-cli.md#the-_main_-part) and [again](../knowledge/req-cli.md#nowhere).";
+    let tree = two_stores("", body);
+    let findings = |fix: bool| {
+        let mut got: Vec<(String, String)> = tree
+            .validate(fix, CacheMode::Off)
+            .errors
+            .iter()
+            .filter(|f| f.path.as_str() == "/other/note.md")
+            .map(|f| (f.criterion.clone(), said(&f.message)))
+            .collect();
+        got.sort();
+        got
+    };
+    let expected = [
+        (
+            "SOKF_FORMAT_71".to_string(),
+            "the link refers to the fragment `#nowhere` of `/knowledge/req-cli.md`, which is neither a captured key nor a heading".to_string(),
+        ),
+        (
+            "SOKF_FORMAT_71".to_string(),
+            "the link refers to the fragment `#the-_main_-part` of `/knowledge/req-cli.md`, which is neither a captured key nor a heading".to_string(),
+        ),
+    ];
+    assert_eq!(findings(false), expected);
+    assert_eq!(findings(true), expected);
+    assert!(tree.read("other/note.md").contains(body));
+    assert_eq!(
+        tree.validate(true, CacheMode::Off).fixes,
+        [] as [sokf_core::FixOp; 0]
+    );
+}
+
+// A link by path to a document whose id another document shares draws the
+// finding of a duplicate id, after the target's path from the repository
+// root, in place of the finding of a link by path.
+// sokf-tests: SOKF_FORMAT_61
+#[test]
+fn a_path_to_a_duplicate_id_is_reported() {
+    let tree = two_stores("", "See [the story](/knowledge/req-cli.md).");
+    tree.write(
+        "knowledge/req-cli-copy.md",
+        &tree.read("knowledge/req-cli.md"),
+    );
+    let got: Vec<(String, String)> = tree
+        .validate(false, CacheMode::Off)
+        .errors
+        .iter()
+        .filter(|f| f.path.as_str() == "/other/note.md")
+        .map(|f| (f.criterion.clone(), said(&f.message)))
+        .collect();
+    assert_eq!(
+        got,
+        [(
+            "SOKF_FORMAT_61".to_string(),
+            "the link refers to `/knowledge/req-cli.md`: more than one document has the id in `[sokf:fixture:req-cli]`".to_string(),
+        )]
+    );
+}
+
+// tramlines-md reads the destination of a link from its last `](`, which can
+// lie inside a title, and `--fix` replaces a destination wherever it lies on
+// the link's lines. So `--fix` leaves a link whose title holds `](`, a link
+// that shares its line with such a link, whatever its target, and a link
+// whose path holds an escape, each with a finding that leaves the rewrite to
+// the writer. It also leaves a link whose destination appears on its line
+// outside any link, and still rewrites a link on a line of its own.
+// sokf-tests: SOKF_VALIDATION_67
+#[test]
+fn fix_keeps_a_title_that_holds_a_link() {
+    let lines = [
+        "A [one](/knowledge/req-cli.md \"see [x](/knowledge/req-cli.md)\").",
+        "B [two](/knowledge/req-cli.md) and [three](/knowledge/overview.md \"x [y](/knowledge/req-cli.md)\").",
+        "C [four](/knowledge/req\\-cli.md).",
+        "E [six](/knowledge/req-cli.md) and [z](//cdn.example.com/x \"see ](/knowledge/req-cli.md)\").",
+        "F [seven](/knowledge/req-cli.md) and \\[d](/knowledge/req-cli.md) <span title=\"](/knowledge/req-cli.md)\">h</span>.",
+    ];
+    let body = format!("{}\n\nD [five](/knowledge/req-cli.md).", lines.join("\n\n"));
+    let tree = two_stores("", &body);
+    let unread = |doc: &str| {
+        format!(
+            "the link refers to the document `{doc}` by path. Refer to it by id as `[text][sokf:fixture:{}]`, by hand, because `--fix` can't be sure to rewrite only the link's destination on its line",
+            doc.trim_start_matches("/knowledge/")
+                .trim_end_matches(".md")
+        )
+    };
+    let before = errors_on(&tree, false, "/other/note.md");
+    for expected in [
+        unread("/knowledge/req-cli.md"),
+        unread("/knowledge/overview.md"),
+    ] {
+        assert!(before.contains(&expected), "{expected}\n{before:#?}");
+    }
+    assert_eq!(
+        before
+            .iter()
+            .filter(|m| m.contains("can't be sure"))
+            .count(),
+        5,
+        "{before:#?}"
+    );
+    tree.validate(true, CacheMode::Off);
+    let note = tree.read("other/note.md");
+    for line in lines {
+        assert!(note.contains(line), "{line}\n{note}");
+    }
+    assert!(note.contains("D [five][sokf:fixture:req-cli]."), "{note}");
     assert_eq!(
         tree.validate(true, CacheMode::Off).fixes,
         [] as [sokf_core::FixOp; 0]

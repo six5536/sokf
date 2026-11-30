@@ -78,6 +78,7 @@ pub fn check(
                         or_list(types)
                     ),
                 )
+                .of_rule(schema.core.unit(unit.rule_index).map_or(0, |u| u.common.line))
                 .at(&locator.at(rule)),
             );
         }

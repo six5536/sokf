@@ -663,3 +663,136 @@ The part holds the rest.
     let again = tree.validate(true, CacheMode::Off);
     assert!(again.fixes.is_empty(), "{}", json(&again));
 }
+
+// A key that a line of a fence refers to with `key-repeats`, before the
+// line of the same fence that defines it, is reported at the definition,
+// which holds the anchor that the engine writes before the fence, though
+// both lines share the fence's spot.
+// sokf-tests: EXT-9_AC-12
+#[test]
+fn an_uncited_key_is_reported_at_its_definition_in_a_fence_that_refers_to_it_first() {
+    let tree = TempTree::fixture("clean");
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, two lines of one fence.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^ref (?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n            - pattern: '^(?P<p>P-\\d+)$'\n              key: p\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+<a id="p-1"></a>
+
+```text
+ref P-1
+P-1
+```
+"#,
+        )],
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
+    tree.write(
+        "knowledge/twice-a.md",
+        "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n```text\nref P-1\nP-1\n```\n",
+    );
+    // The repair writes the key's anchor and a blank line before the fence,
+    // so the line `P-1` moves from 11 to 13.
+    let fixed = tree.validate(true, CacheMode::Off);
+    assert!(!fixed.fixes.is_empty(), "{}", json(&fixed));
+    let report = tree.validate(false, CacheMode::Off);
+    let on_doc: Vec<(Option<usize>, String)> = on(&report.errors, "twice-a.md")
+        .map(|f| (f.line, said(&f.message)))
+        .collect();
+    assert_eq!(
+        on_doc,
+        vec![(
+            Some(13),
+            "no `Stories` document cites key `P-1`".to_string()
+        )],
+        "{}",
+        json(&report)
+    );
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{}", json(&again));
+    // A run that writes the store, and a run that reads it, report the same
+    // line.
+    let cached = tree.validate(false, CacheMode::On);
+    let read = tree.validate(false, CacheMode::On);
+    let lines = |r: &sokf_core::Report| -> Vec<Option<usize>> {
+        on(&r.errors, "twice-a.md").map(|f| f.line).collect()
+    };
+    assert_eq!(lines(&cached), vec![Some(13)], "{}", json(&cached));
+    assert_eq!(lines(&read), vec![Some(13)], "{}", json(&read));
+}
+
+// A key that only lines with `key-repeats` capture, in one fence, is
+// reported at the first of them, which holds the anchor that the engine
+// writes before the fence, because no capture defines the key.
+// sokf-tests: EXT-9_AC-12
+#[test]
+fn an_uncited_key_that_a_fence_only_repeats_is_reported_at_its_first_line() {
+    let tree = TempTree::fixture("clean");
+    tree.write_schema(
+        "knowledge/schemas/twice.schema.md",
+        "---\ntype: Schema\nid: schema-twice\ndescription: One key, repeated in one fence.\n---\n\n````yaml\nline-limit: 0\nfrontmatter:\n  type:\n    const: Twice\ncited-by:\n  - from-type: Stories\n    keys: parts\nsections:\n  - heading: { from: title }\n    level: 1\n    rule-id: parts\n    blocks:\n      - kind: code\n        lang: text\n        each:\n          lines:\n            - pattern: '^ref (?P<p>P-\\d+)$'\n              key: p\n              key-repeats: true\n              unique: knowledge\n````\n",
+        &[(
+            "",
+            r#"---
+type: Twice
+id: twice-example
+title: Twice example
+---
+
+# Twice example
+
+<a id="p-1"></a>
+
+```text
+ref P-1
+ref P-1
+```
+"#,
+        )],
+    );
+    tree.write_schema(
+        "knowledge/schemas/stories.schema.md",
+        STORIES_SCHEMA,
+        STORIES_EXAMPLES,
+    );
+    tree.write(
+        "knowledge/twice-a.md",
+        "---\ntype: Twice\nid: twice-a\ntitle: A\n---\n\n# A\n\n<a id=\"p-1\"></a>\n\n```text\nref P-1\nref P-1\n```\n",
+    );
+    let report = tree.validate(true, CacheMode::Off);
+    let on_doc: Vec<(Option<usize>, String)> = on(&report.errors, "twice-a.md")
+        .map(|f| (f.line, said(&f.message)))
+        .collect();
+    assert_eq!(
+        on_doc,
+        vec![(
+            Some(12),
+            "no `Stories` document cites key `P-1`".to_string()
+        )],
+        "{}",
+        json(&report)
+    );
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{}", json(&again));
+    // A run that writes the store, and a run that reads it, report the same
+    // line.
+    let cached = tree.validate(false, CacheMode::On);
+    let read = tree.validate(false, CacheMode::On);
+    let lines = |r: &sokf_core::Report| -> Vec<Option<usize>> {
+        on(&r.errors, "twice-a.md").map(|f| f.line).collect()
+    };
+    assert_eq!(lines(&cached), vec![Some(12)], "{}", json(&cached));
+    assert_eq!(lines(&read), vec![Some(12)], "{}", json(&read));
+}

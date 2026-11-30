@@ -2,7 +2,7 @@
 //! (bound text, shapes, guarded rules, and lines), and that each finding
 //! identifies the rule it came from.
 
-use common::{TempTree, json, lined, on, said};
+use common::{TempTree, json, lined, on, reported, said};
 use sokf_core::CacheMode;
 
 use crate::common;
@@ -84,6 +84,46 @@ fn bound_text_is_checked_against_the_frontmatter_and_fix_rewrites_it() {
     assert!(left[0].contains("which is absent"));
     let again = tree.validate(true, CacheMode::Off);
     assert!(again.fixes.is_empty(), "{}", json(&again));
+}
+
+// A memo with its heading alone lacks all four blocks, which share the line
+// of the heading. They follow the schema's order, not that of their kinds'
+// names, and a warm run, which reads them from the store, keeps it.
+// sokf-tests: CLI-4_AC-119
+// sokf-tests: CACHE_P-1
+#[test]
+fn the_missing_blocks_of_a_section_follow_the_schema() {
+    let tree = TempTree::fixture("clean");
+    tree.write_schema(
+        "knowledge/schemas/memo.schema.md",
+        MEMO_SCHEMA,
+        MEMO_EXAMPLES,
+    );
+    tree.write(
+        "knowledge/memo-empty.md",
+        "---\ntype: Memo\nid: memo-empty\ntitle: Empty\n---\n\n# Empty\n",
+    );
+    let _ = std::fs::remove_dir_all(tree.dir().join(".sokf/cache"));
+    common::age(tree.dir(), 10);
+    let blocks = |mode| -> Vec<String> {
+        on(&tree.validate(false, mode).errors, "memo-empty.md")
+            .map(reported)
+            .collect()
+    };
+    let cold = blocks(CacheMode::Off);
+    let expected: Vec<String> = ["prose", "blockquote", "bullet-list", "numbered-list"]
+        .iter()
+        .zip(1..)
+        .map(|(kind, n)| {
+            format!(
+                "7: expected a {kind} block (schema schema-memo, section \"<title>\" block {n}) (TLMD_152)"
+            )
+        })
+        .collect();
+    assert_eq!(cold, expected);
+    assert_eq!(blocks(CacheMode::On), cold);
+    // The second warm run reads the memo's findings from the store.
+    assert_eq!(blocks(CacheMode::On), cold);
 }
 
 #[test]
@@ -205,8 +245,8 @@ fn guarded_rules_govern_lines_and_units() {
     assert_eq!(
         messages,
         vec![
-            "14: no `/^Node: (?P<k>[a-z][a-z0-9]*)$/` section for key `four`",
             "14: the lines matching `^[a-z][a-z0-9]*\\[`: at most 3 are allowed; there are 4. When at the limit: Split the diagram in two.",
+            "14: no `/^Node: (?P<k>[a-z][a-z0-9]*)$/` section for key `four`",
             "15: `one --> two` does not match `\\-\\->\\|\"`; a line of this kind reads `one -->|\"calls\"| two`",
             "18: `NOTE: no period` does not match `\\.$`; an item of this kind reads `NOTE: One.`",
             "19: `plain` matches no rule of the block",

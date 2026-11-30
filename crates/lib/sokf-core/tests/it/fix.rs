@@ -512,3 +512,31 @@ fn a_fix_under_a_broken_schema_changes_none_of_its_files() {
         assert_eq!(again.errors, fixed.errors);
     }
 }
+
+// An image of an asset by its path with a title, often its caption, keeps
+// both, and its finding leaves the rewrite to the writer, while `--fix`
+// rewrites the same image without a title by its label.
+// sokf-tests: SOKF_VALIDATION_67
+#[test]
+fn an_image_by_path_keeps_its_title() {
+    let tree = TempTree::fixture("assets");
+    let album = tree.read("knowledge/notes/album.md").replace(
+        "![Sunset][sokf:sunset]",
+        "![Sunset][sokf:sunset]\n![Caption](/knowledge/media/draft/flowers.png \"Wild flowers\")\n![Plain](/knowledge/media/draft/flowers.png)",
+    );
+    tree.write("knowledge/notes/album.md", &album);
+    let fixed = tree.validate(true, CacheMode::Off);
+    let note = tree.read("knowledge/notes/album.md");
+    assert!(
+        note.contains("![Caption](/knowledge/media/draft/flowers.png \"Wild flowers\")\n![Plain][sokf:flowers]"),
+        "{note}"
+    );
+    assert!(
+        fixed.errors.iter().any(|f| f.message
+            == "the image refers to the asset `/knowledge/media/draft/flowers.png` by path. Refer to it by id as `[text][sokf:flowers]`, by hand, because `--fix` would drop the image's title"),
+        "{}",
+        json(&fixed)
+    );
+    let again = tree.validate(true, CacheMode::Off);
+    assert!(again.fixes.is_empty(), "{}", json(&again));
+}

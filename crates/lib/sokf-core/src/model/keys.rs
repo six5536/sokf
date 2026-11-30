@@ -25,11 +25,11 @@ pub struct KeyEntry {
     pub line: usize,
     /// The slug of the heading, when a heading captures the key.
     pub heading_slug: Option<String>,
-    /// Whether this capture holds the key's anchor: the capture at whose
-    /// spot the engine places the anchor, or a heading whose slug is the id.
-    /// Every capture of the key in one block, such as the lines of one
-    /// fence, shares the block's spot, so each of them holds the anchor,
-    /// until the engine exports which capture it chose.
+    /// Whether this capture holds the key's anchor: a heading whose slug is
+    /// the id, or the capture at whose spot the engine places the anchor.
+    /// Where the captures of one block, such as the lines of one fence,
+    /// share that spot, only the one that the engine chooses holds it: the
+    /// one that defines the key, else the first that doesn't pair.
     pub holds_anchor: bool,
     /// The scope that the schema declares for the key.
     pub scope: KeyScope,
@@ -118,6 +118,28 @@ impl KeyIndex {
             .iter()
             .filter(move |((p, _), _)| p == path)
             .flat_map(|(_, entries)| entries.iter())
+    }
+
+    /// `captures_of` returns the captures in `path` of the key whose slug is
+    /// `id`.
+    pub(crate) fn captures_of(&self, path: &RepoPath, id: &str) -> &[KeyEntry] {
+        self.document
+            .get(&(path.clone(), id.to_string()))
+            .map_or(&[][..], Vec::as_slice)
+    }
+
+    /// `anchor_capture` returns the capture in `path` at which one finding on
+    /// the key whose slug is `id` stands: the first by line, then by key,
+    /// that holds the key's anchor, else the key's first capture by any rule.
+    /// The finding names the key as that capture spells it.
+    pub(crate) fn anchor_capture(&self, path: &RepoPath, id: &str) -> Option<&KeyEntry> {
+        let all = self.captures_of(path, id);
+        let first = |held: bool| {
+            all.iter()
+                .filter(|a| !held || a.holds_anchor)
+                .min_by_key(|a| (a.line, &a.key))
+        };
+        first(true).or_else(|| first(false))
     }
 }
 
